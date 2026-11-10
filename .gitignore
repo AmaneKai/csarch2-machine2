@@ -38,3 +38,6 @@ dist-ssr
 # AI tooling
 .claude/
 .claude_history*
+
+# vercel
+.vercel

@@ -16,7 +16,7 @@ single-precision conversion, rounding and arithmetic.
 | **Tests**           | Vitest (core logic). Playwright optional, screenshots |
 | **Type check**      | svelte-check + tsc                                    |
 | **Lint / Format**   | Biome                                                 |
-| **Hosting**         | GitHub (source) + Cloudflare Pages (deploy `dist/`)   |
+| **Hosting**         | GitHub (source) + Vercel (deploys `dist/`)            |
 
 Not used: Zod, Zustand, TanStack, SvelteKit. A static one-page app with no server does not need them.
 
