@@ -9,19 +9,26 @@ jobs:
     runs-on: ubuntu-latest
     if: contains(github.event.head_commit.message, '#cleanup')
     permissions:
+      contents: read
       issues: write
+    env:
+      PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+      PROJECT_NUMBER: ${{ vars.PROJECT_NUMBER }}
+      PROJECT_OWNER: ${{ github.repository_owner }}
     steps:
       - name: Process Flag Cleanup
+        id: process-cleanup
         uses: actions/github-script@v7
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
+          result-encoding: json
           script: |
             const commitMsg = context.payload.head_commit.message
             const firstLine = commitMsg.split('\n')[0]
 
             if (!firstLine.includes('#cleanup')) {
               console.log('Trigger flag #cleanup not found in the first line. Skipping.')
-              return
+              return []
             }
 
             const commitHash = context.payload.head_commit.id.substring(0, 7)
@@ -32,7 +39,7 @@ jobs:
 
             if (issueNumbers.length === 0) {
               console.log('No issues referenced for cleanup. Skipping.')
-              return
+              return []
             }
 
             const lifecycle = [
@@ -43,12 +50,14 @@ jobs:
               'completed'
             ]
 
+            const handledIssues = []
+
             for (const issueNumber of issueNumbers) {
               const issueId = parseInt(issueNumber)
               
               try {
                 // 1. Verify issue exists
-                await github.rest.issues.get({
+                const { data: issue } = await github.rest.issues.get({
                   owner: context.repo.owner,
                   repo: context.repo.repo,
                   issue_number: issueId
@@ -103,8 +112,45 @@ jobs:
                   state: 'closed'
                 })
 
+                handledIssues.push({ nodeId: issue.node_id, number: issue.number })
                 console.log(`Successfully completed and closed issue #${issueNumber}`)
               } catch (error) {
                 console.error(`Error processing #${issueNumber}: ${error.message}`)
               }
+            }
+
+            return handledIssues
+
+      - name: Warn when the project board is not configured
+        if: env.PROJECT_TOKEN == '' || env.PROJECT_NUMBER == ''
+        run: |
+          echo "::warning::The completed label was set, but the board card was not moved."
+          echo "::warning::Add the PROJECT_TOKEN secret and the PROJECT_NUMBER variable."
+
+      - name: Check out project sync helper
+        if: env.PROJECT_TOKEN != '' && env.PROJECT_NUMBER != ''
+        uses: actions/checkout@v4
+
+      - name: Move board card to completed
+        if: env.PROJECT_TOKEN != '' && env.PROJECT_NUMBER != ''
+        uses: actions/github-script@v7
+        env:
+          HANDLED_ISSUES: ${{ steps.process-cleanup.outputs.result }}
+        with:
+          github-token: ${{ secrets.PROJECT_TOKEN }}
+          script: |
+            const handledIssues = JSON.parse(process.env.HANDLED_ISSUES || '[]') || []
+            const { syncProjectStatus } = require(
+              `${process.env.GITHUB_WORKSPACE}/.github/scripts/sync-project-status.cjs`
+            )
+
+            for (const issue of handledIssues) {
+              await syncProjectStatus({
+                github,
+                issueNodeId: issue.nodeId,
+                issueNumber: issue.number,
+                owner: process.env.PROJECT_OWNER,
+                projectNumber: process.env.PROJECT_NUMBER,
+                targetStatus: 'completed'
+              })
             }

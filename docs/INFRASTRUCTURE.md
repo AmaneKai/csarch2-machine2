@@ -5,13 +5,13 @@ The site is a static Svelte + Vite build. GitHub Actions validates every change,
 
 ## 1. Pipeline
 
-| Phase               | Workflow                                | Trigger                        | Responsibilities                                                        |
-| :------------------ | :-------------------------------------- | :----------------------------- | :---------------------------------------------------------------------- |
-| **Validation (CI)** | `.github/workflows/ci.yml`              | Push or PR to `master`         | Biome lint, Biome format check, svelte-check, build, tests              |
-| **Deployment (CD)** | `.github/workflows/cd.yml`              | After CI passes on `master`    | Strip `.git`, `vercel pull`, `vercel build`, `vercel deploy --prebuilt` |
-| **QA handoff**      | `.github/workflows/qa-handoff.yml`      | Commit with `#qa` on `master`  | Set `qa-pending`, assign the author, comment                            |
-| **Flag cleanup**    | `.github/workflows/cleanup-handoff.yml` | Commit with `#cleanup`         | Set `completed`, comment, close the issue                               |
-| **Labels**          | `.github/workflows/labels.yml`          | Change to `.github/labels.yml` | Create or update the kanban labels                                      |
+| Phase               | Workflow                                | Trigger                         | Responsibilities                                                        |
+| :------------------ | :-------------------------------------- | :------------------------------ | :---------------------------------------------------------------------- |
+| **Validation (CI)** | `.github/workflows/ci.yml`              | Push or PR to `master`          | Biome lint, Biome format check, svelte-check, build, tests              |
+| **Deployment (CD)** | `.github/workflows/cd.yml`              | After CI passes on `master`     | Strip `.git`, `vercel pull`, `vercel build`, `vercel deploy --prebuilt` |
+| **QA handoff**      | `.github/workflows/qa-handoff.yml`      | Commit with `#qa` on `master`   | Set `qa-pending`, assign the author, comment                            |
+| **Flag cleanup**    | `.github/workflows/cleanup-handoff.yml` | Commit with `#cleanup`          | Set `completed`, comment, close the issue                               |
+| **Labels**          | `.github/workflows/labels.yml`          | Change to `.github/labels.json` | Create or update the kanban labels                                      |
 
 CI and CD run in one chain: the `deploy` job in `ci.yml` calls `cd.yml` only when every check
 passes. A commit message with `#skip` does not deploy. Use it for docs and workflow changes.
@@ -41,6 +41,30 @@ rm -rf .git
 7. Put the Vercel URL in the repository **About > Website** field. The course requires it.
 
 The repository can stay private for now. Make it public, or add the instructor, before submission.
+
+## 2b. Board and Discord automation (one-time setup)
+
+The QA and cleanup workflows move the board card and ping Discord. Without the values below they
+still set labels and comments. They print a warning and skip the board and Discord steps.
+
+| Name                     | Kind     | Purpose                                                                                                      |
+| :----------------------- | :------- | :----------------------------------------------------------------------------------------------------------- |
+| `PROJECT_TOKEN`          | Secret   | Classic personal access token with the `project` scope. `GITHUB_TOKEN` cannot edit a user-owned board        |
+| `PROJECT_NUMBER`         | Variable | The board number. Ours is `4` (`github.com/users/AmaneKai/projects/4`)                                       |
+| `DISCORD_QA_WEBHOOK_URL` | Secret   | Discord channel webhook URL. Gets the direct QA ping                                                         |
+| `DISCORD_QA_ROLE_ID`     | Variable | Discord role ID to tag. Turn on Developer Mode in Discord, then right-click the role and choose Copy Role ID |
+
+Warning: the webhook URL and the token are secrets. Enter them only in GitHub's secret form.
+
+```bash
+gh variable set PROJECT_NUMBER --body 4
+gh variable set DISCORD_QA_ROLE_ID --body "<role id>"
+gh secret set PROJECT_TOKEN
+gh secret set DISCORD_QA_WEBHOOK_URL
+```
+
+The board card moves by status name. The Status options on the board must be `to-do`,
+`in-progress`, `qa-pending`, `qa-failed` and `completed`.
 
 ## 3. Environments
 

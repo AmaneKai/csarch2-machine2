@@ -15,9 +15,26 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     env:
+      # The Vercel CLI reads its token from the VERCEL_TOKEN environment variable.
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
     steps:
+      - name: Check Vercel configuration
+        run: |
+          missing=0
+          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is empty. Add it in Settings > Secrets and variables > Actions."
+              missing=1
+            fi
+          done
+          if [ "$missing" -eq 1 ]; then
+            echo "::error::VERCEL_TOKEN is a secret. VERCEL_ORG_ID and VERCEL_PROJECT_ID are variables."
+            echo "::error::See docs/INFRASTRUCTURE.md section 2."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
 
       - name: Setup Bun
@@ -40,10 +57,10 @@ jobs:
         run: rm -rf .git
 
       - name: Pull Vercel project settings
-        run: bunx vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+        run: bunx vercel pull --yes --environment=production
 
       - name: Build project artifacts
-        run: bunx vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+        run: bunx vercel build --prod
         env:
           # Feature flags are read at build time (see .env.example).
           VITE_FEATURE_CONVERSION: ${{ vars.VITE_FEATURE_CONVERSION }}
@@ -51,4 +68,4 @@ jobs:
           VITE_FEATURE_ARITHMETIC: ${{ vars.VITE_FEATURE_ARITHMETIC }}
 
       - name: Deploy to Vercel
-        run: bunx vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
+        run: bunx vercel deploy --prebuilt --prod

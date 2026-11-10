@@ -1,9 +1,10 @@
 name: Sync Labels
 
+# Creates or updates the kanban status labels from .github/labels.json.
 on:
   push:
     branches: [master]
-    paths: [".github/labels.yml"]
+    paths: [".github/labels.json"]
   workflow_dispatch:
 
 jobs:
@@ -18,15 +19,8 @@ jobs:
         with:
           script: |
             const fs = require('fs')
-            // labels.yml uses one flow-style mapping per line, so JSON-ish parsing is enough.
-            const labels = fs
-              .readFileSync('.github/labels.yml', 'utf8')
-              .split('\n')
-              .filter((line) => line.startsWith('- {'))
-              .map((line) => {
-                const field = (key) => line.match(new RegExp(`${key}: '?([^',}]*)'?`))[1].trim()
-                return { name: field('name'), color: field('color'), description: field('description') }
-              })
+            const labels = JSON.parse(fs.readFileSync('.github/labels.json', 'utf8'))
+
             for (const label of labels) {
               const { owner, repo } = context.repo
               try {
@@ -35,4 +29,5 @@ jobs:
                 if (error.status !== 404) throw error
                 await github.rest.issues.createLabel({ owner, repo, ...label })
               }
+              console.log(`Synced label: ${label.name}`)
             }

@@ -13,7 +13,7 @@ hide unfinished work until QA verifies it.
 ### The Kanban Board
 
 The board is a GitHub Project (Board layout) with one column per status label. An issue has
-exactly one status label at any time. The labels are defined in `.github/labels.yml`.
+exactly one status label at any time. The labels are defined in `.github/labels.json`.
 
 | Step  | Label         | Column      | Description                                           | Set By                |
 | :---- | :------------ | :---------- | :---------------------------------------------------- | :-------------------- |
@@ -51,8 +51,9 @@ When the AC is met, push a final commit with the magic syntax:
 feat(conversion): add binary32 encoder #qa refs #12
 ```
 
-The automation assigns you, clears old status labels, sets `qa-pending` and comments with your
-commit link.
+The automation assigns you, clears old status labels, sets `qa-pending`, comments with your
+commit link, pings the QA role in Discord and moves the issue's card on the board to
+`qa-pending`. When QA changes a label by hand, the card follows it too.
 
 #### Step 4: Verification (QA)
 
@@ -76,7 +77,8 @@ Strip the flag from `features.ts`, remove the conditional wrappers, update the t
 chore(conversion): remove conversion feature flag #cleanup refs #15
 ```
 
-The automation sets `completed`, comments and closes the `[Flag Cleanup]` issue.
+The automation sets `completed`, comments, closes the `[Flag Cleanup]` issue and moves its card to
+`completed`.
 
 ---
 
