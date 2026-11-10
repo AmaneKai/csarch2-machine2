@@ -1,0 +1,57 @@
+name: Flag Cleanup (Developer)
+description: Remove a feature flag from the codebase once the feature is confirmed stable.
+title: "[Flag Cleanup] "
+labels: ["to-do"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Flag Cleanup
+        Remove feature flag(s) from the codebase. The feature is stable and live in production.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Which flag(s) are being removed and why?
+      placeholder: |
+        Remove the `auth` flag. Donor and Super Admin authentication is stable.
+    validations:
+      required: true
+  - type: textarea
+    id: originating-issues
+    attributes:
+      label: Originating Issues
+      description: Link to the original feature issue(s) that introduced these flags.
+      placeholder: |
+        - #6
+        - #57
+    validations:
+      required: true
+  - type: textarea
+    id: flags-to-remove
+    attributes:
+      label: Flags to Remove
+      description: List every flag name that will be stripped from features.ts and the codebase.
+      placeholder: |
+        - [ ] `auth`
+        - [ ] `loginRateLimit`
+    validations:
+      required: true
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Cleanup Checklist
+      description: Confirm each step before pushing to master.
+      options:
+        - label: Removed from `features.ts` schema
+          required: true
+        - label: Removed VITE_FEATURE_* var from `.env.example` and docs
+          required: true
+        - label: Removed `featureFlags.*` guards in all components
+          required: true
+        - label: Removed conditional rendering behind the flag
+          required: true
+        - label: Tests updated (no references to the removed flag)
+          required: true
+        - label: bun run nuke passes with zero errors
+          required: true

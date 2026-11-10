@@ -1,0 +1,43 @@
+name: Feature Request (Analyst)
+description: Propose a new feature for Machine 2 (IEEE 754 single-precision).
+title: "[Feature Request] "
+labels: ["to-do"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Feature Specification
+        Please provide the details required for the development team to begin work.
+  - type: textarea
+    id: user-story
+    attributes:
+      label: User Story
+      description: Who is this for and what do they want to achieve?
+      placeholder: As a [role], I want to [action] so that [value].
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance Criteria (AC)
+      description: List the specific requirements that must be met for this to be "passed".
+      placeholder: |
+        - [ ] Requirement 1
+        - [ ] Requirement 2
+    validations:
+      required: true
+  - type: dropdown
+    id: feature-flag
+    attributes:
+      label: Feature Flag Required?
+      description: Does this need to be hidden behind a release toggle?
+      options:
+        - "Yes (Default: False)"
+        - "No"
+    validations:
+      required: true
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: Additional Context
+      description: Add any other context, mockups, or links here.

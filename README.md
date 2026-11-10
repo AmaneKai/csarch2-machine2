@@ -1,47 +1,53 @@
-# Svelte + TS + Vite
+# Machine 2: Binary 32-bit Floating-Point Machine
 
-This template should help get you started developing with Svelte and TypeScript in Vite.
+CSARCH2 Simulation Project 2 (Term 1, AY 2026-2027). A web app for IEEE 754 binary
+single-precision conversion, rounding and arithmetic.
 
-## Recommended IDE Setup
+## Tech Stack
 
-[VS Code](https://code.visualstudio.com/) + [Svelte](https://marketplace.visualstudio.com/items?itemName=svelte.svelte-vscode).
+| Layer               | Technology                                            |
+| :------------------ | :---------------------------------------------------- |
+| **Package Manager** | Bun 1.1+ (never npm/yarn). Node.js 22+ for tooling    |
+| **Build**           | Vite                                                  |
+| **UI**              | Svelte 5 (runes for state)                            |
+| **Language**        | TypeScript, `strict` on                               |
+| **Styling**         | Tailwind CSS v4 (`@tailwindcss/vite`)                 |
+| **Animation**       | anime.js v4                                           |
+| **Tests**           | Vitest (core logic). Playwright optional, screenshots |
+| **Type check**      | svelte-check + tsc                                    |
+| **Lint / Format**   | Biome                                                 |
+| **Hosting**         | GitHub (source) + Cloudflare Pages (deploy `dist/`)   |
 
-## Need an official Svelte framework?
+Not used: Zod, Zustand, TanStack, SvelteKit. A static one-page app with no server does not need them.
 
-Check out [SvelteKit](https://github.com/sveltejs/kit#readme), which is also powered by Vite. Deploy anywhere with its serverless-first approach and adapt to various platforms, with out of the box support for TypeScript, SCSS, and Less, and easily-added support for mdsvex, GraphQL, PostCSS, Tailwind CSS, and more.
+## Documentation Index
 
-## Technical considerations
+- [Specifications](./docs/SPECIFICATIONS.md): what we must build (from the course PDF)
+- [Contributing](./docs/CONTRIBUTING.md): workflow, kanban board, code standards, tests
+- [Infrastructure](./docs/INFRASTRUCTURE.md): CI/CD and deployment
 
-**Why use this over SvelteKit?**
+## Quick Setup
 
-- It brings its own routing solution which might not be preferable for some users.
-- It is first and foremost a framework that just happens to use Vite under the hood, not a Vite app.
-
-This template contains as little as possible to get started with Vite + TypeScript + Svelte, while taking into account the developer experience with regards to HMR and intellisense. It demonstrates capabilities on par with the other `create-vite` templates and is a good starting point for beginners dipping their toes into a Vite + Svelte project.
-
-Should you later need the extended capabilities and extensibility provided by SvelteKit, the template has been structured similarly to SvelteKit so that it is easy to migrate.
-
-**Why `global.d.ts` instead of `compilerOptions.types` inside `jsconfig.json` or `tsconfig.json`?**
-
-Setting `compilerOptions.types` shuts out all other types not explicitly listed in the configuration. Using triple-slash references keeps the default TypeScript setting of accepting type information from the entire workspace, while also adding `svelte` and `vite/client` type information.
-
-**Why include `.vscode/extensions.json`?**
-
-Other templates indirectly recommend extensions via the README, but this file allows VS Code to prompt the user to install the recommended extension upon opening the project.
-
-**Why enable `allowJs` in the TS template?**
-
-While `allowJs: false` would indeed prevent the use of `.js` files in the project, it does not prevent the use of JavaScript syntax in `.svelte` files. In addition, it would force `checkJs: false`, bringing the worst of both worlds: not being able to guarantee the entire codebase is TypeScript, and also having worse typechecking for the existing JavaScript. In addition, there are valid use cases in which a mixed codebase may be relevant.
-
-**Why is HMR not preserving my local component state?**
-
-HMR state preservation comes with a number of gotchas! It has been disabled by default in both `svelte-hmr` and `@sveltejs/vite-plugin-svelte` due to its often surprising behavior. You can read the details [here](https://github.com/rixo/svelte-hmr#svelte-hmr).
-
-If you have state that's important to retain within a component, consider creating an external store which would not be replaced by HMR.
-
-```ts
-// store.ts
-// An extremely simple external store
-import { writable } from 'svelte/store'
-export default writable(0)
+```bash
+bun install
+bun run dev
 ```
+
+## Commands
+
+| Command                | Purpose                                                             |
+| :--------------------- | :------------------------------------------------------------------ |
+| `bun run dev`          | Dev server                                                          |
+| `bun run nuke`         | Clean rebuild: install, lint, format check, type check, build, test |
+| `bun run lint`         | Biome lint                                                          |
+| `bun run format`       | Biome format, rewrites files                                        |
+| `bun run format:check` | Biome format check only. CI fails on unformatted files              |
+| `bun run check`        | Svelte and TypeScript type check                                    |
+| `bun run build`        | Production build to `dist/`                                         |
+| `bun run test`         | Vitest, one run                                                     |
+
+## Submission Links
+
+- **Live site:** _TBD_ (also set in the repository "Website" field)
+- **Video walkthrough (5 to 8 min):** _TBD_ (YouTube)
+- **Screenshots:** _TBD_

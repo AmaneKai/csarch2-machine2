@@ -1,0 +1,38 @@
+name: Sync Labels
+
+on:
+  push:
+    branches: [master]
+    paths: [".github/labels.yml"]
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs')
+            // labels.yml uses one flow-style mapping per line, so JSON-ish parsing is enough.
+            const labels = fs
+              .readFileSync('.github/labels.yml', 'utf8')
+              .split('\n')
+              .filter((line) => line.startsWith('- {'))
+              .map((line) => {
+                const field = (key) => line.match(new RegExp(`${key}: '?([^',}]*)'?`))[1].trim()
+                return { name: field('name'), color: field('color'), description: field('description') }
+              })
+            for (const label of labels) {
+              const { owner, repo } = context.repo
+              try {
+                await github.rest.issues.updateLabel({ owner, repo, ...label })
+              } catch (error) {
+                if (error.status !== 404) throw error
+                await github.rest.issues.createLabel({ owner, repo, ...label })
+              }
+            }

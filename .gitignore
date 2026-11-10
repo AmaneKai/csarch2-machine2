@@ -22,3 +22,19 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# env files
+.env*
+!.env.example
+
+# testing
+/coverage
+
+# misc
+*.tmp
+~$*
+*.tsbuildinfo
+
+# AI tooling
+.claude/
+.claude_history*

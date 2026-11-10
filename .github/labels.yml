@@ -1,0 +1,6 @@
+# Kanban board columns. An issue has exactly one status label at a time.
+- { name: to-do, color: "0e8a16", description: "The specification is ready for development" }
+- { name: in-progress, color: "fbca04", description: "A developer is working on the issue" }
+- { name: qa-pending, color: "1d76db", description: "The code is on master and waits for QA" }
+- { name: qa-failed, color: "d93f0b", description: "QA found issues. The developer fixes them" }
+- { name: completed, color: "5319e7", description: "The work is complete" }

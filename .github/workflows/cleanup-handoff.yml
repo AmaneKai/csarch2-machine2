@@ -1,0 +1,110 @@
+name: Cleanup Handoff
+
+on:
+  push:
+    branches: [master]
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    if: contains(github.event.head_commit.message, '#cleanup')
+    permissions:
+      issues: write
+    steps:
+      - name: Process Flag Cleanup
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const commitMsg = context.payload.head_commit.message
+            const firstLine = commitMsg.split('\n')[0]
+
+            if (!firstLine.includes('#cleanup')) {
+              console.log('Trigger flag #cleanup not found in the first line. Skipping.')
+              return
+            }
+
+            const commitHash = context.payload.head_commit.id.substring(0, 7)
+            const commitUrl = `${context.payload.repository.html_url}/commit/${context.payload.head_commit.id}`
+
+            const issueMatch = firstLine.match(/(?<!\w)#(\d+)\b/g) || []
+            const issueNumbers = issueMatch.map(m => m.replace('#', ''))
+
+            if (issueNumbers.length === 0) {
+              console.log('No issues referenced for cleanup. Skipping.')
+              return
+            }
+
+            const lifecycle = [
+              'to-do',
+              'in-progress',
+              'qa-pending',
+              'qa-failed',
+              'completed'
+            ]
+
+            for (const issueNumber of issueNumbers) {
+              const issueId = parseInt(issueNumber)
+              
+              try {
+                // 1. Verify issue exists
+                await github.rest.issues.get({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issueId
+                })
+
+                // 2. Manage Labels
+                const { data: currentLabels } = await github.rest.issues.listLabelsOnIssue({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issueId
+                })
+
+                const filteredLabels = currentLabels
+                  .map(l => l.name)
+                  .filter(name => !lifecycle.includes(name))
+
+                await github.rest.issues.setLabels({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issueId,
+                  labels: [...filteredLabels, 'completed']
+                })
+
+                // 3. Post Final Comment
+                const commentBody = `
+                ### Flag Cleanup Complete
+
+                The feature flag has been removed from the codebase.
+                - Cleanup Commit: [${commitHash}](${commitUrl})
+                - Processed By: @${context.actor}
+
+                ---
+
+                #### Final Status
+                > to-do ➔ in-progress ➔ qa-pending ➔ qa-failed ➔ **[completed]**
+
+                This issue is now closed.
+                `.trim().replace(/^\s+/gm, '')
+
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issueId,
+                  body: commentBody
+                })
+
+                // 4. Close the issue
+                await github.rest.issues.update({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issueId,
+                  state: 'closed'
+                })
+
+                console.log(`Successfully completed and closed issue #${issueNumber}`)
+              } catch (error) {
+                console.error(`Error processing #${issueNumber}: ${error.message}`)
+              }
+            }
