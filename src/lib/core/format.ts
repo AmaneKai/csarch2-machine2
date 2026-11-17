@@ -37,14 +37,24 @@ export function formatExactDecimal(bits: number): string {
   if (fixed) return fixed
 
   const { significand, exponent } = toDyadic(decoded)
-  if (exponent >= 0) return `${signText(decoded.sign)}${significand << BigInt(exponent)}`
+  return formatDyadicDecimal(decoded.sign === 1, significand, exponent)
+}
+
+export function formatDyadicDecimal(
+  negative: boolean,
+  significand: bigint,
+  exponent: number,
+): string {
+  const prefix = negative ? '-' : ''
+  if (significand === 0n) return `${prefix}0`
+  if (exponent >= 0) return `${prefix}${significand << BigInt(exponent)}`
 
   const places = -exponent
   const digits = (significand * powerOf(5, places)).toString().padStart(places + 1, '0')
   const integerPart = digits.slice(0, digits.length - places)
   const fractionPart = digits.slice(digits.length - places).replace(/0+$/, '')
   const fractionText = fractionPart === '' ? '' : `.${fractionPart}`
-  return `${signText(decoded.sign)}${integerPart}${fractionText}`
+  return `${prefix}${integerPart}${fractionText}`
 }
 
 export function formatShortestDecimal(bits: number): string {

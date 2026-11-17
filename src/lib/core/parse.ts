@@ -83,6 +83,38 @@ export function parseHex32(text: string): Result<number> {
   return succeed(Number.parseInt(digits, 16))
 }
 
+const binaryPattern = /^([+-]?)([01]*)(?:\.([01]*))?(?:\s*[xX*\u00d7]\s*2\^([+-]?\d+))?$/
+
+export function parseBinaryNumber(text: string): Result<ExactRational> {
+  const input = readTrimmedInput(text, 'Input is empty. Enter a binary number.')
+  if (!input.ok) return input
+  const trimmed = input.value
+
+  const match = binaryPattern.exec(trimmed)
+  if (!match) return fail(describeBinaryFailure(trimmed))
+
+  const [, signText, integerDigits, fractionDigits = '', exponentText] = match
+  if (integerDigits === '' && fractionDigits === '') {
+    return fail(`"${shorten(trimmed)}" has no digits.`)
+  }
+
+  const exponent = exponentText === undefined ? succeed(0) : parseExponent(exponentText)
+  if (!exponent.ok) return exponent
+
+  const digits = BigInt(`0b${integerDigits}${fractionDigits}`)
+  const scale = exponent.value - fractionDigits.length
+  const { numerator, denominator } = scaleByPower(digits, 1n, 2, scale)
+  return succeed({ negative: signText === '-', numerator, denominator })
+}
+
+function describeBinaryFailure(text: string): string {
+  const mantissa = text.split(/[xX*\u00d7]/)[0]
+  if (/[2-9]/.test(mantissa)) {
+    return `"${shorten(text)}" is not a binary number: the only binary digits are 0 and 1.`
+  }
+  return `"${shorten(text)}" is not a valid binary number. Use 0 and 1 with an optional sign and point, or the form 1.101x2^3.`
+}
+
 function shorten(text: string): string {
   return text.length <= 30 ? text : `${text.slice(0, 27)}...`
 }
