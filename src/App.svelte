@@ -1,5 +1,5 @@
 <script lang="ts">
-import { convertDecimal } from './lib/core/convert'
+import { convertDecimal, encodeDecimalText } from './lib/core/convert'
 import { decodeBits } from './lib/core/decode'
 import {
   formatExactDecimal,
@@ -42,7 +42,7 @@ function showParsedHex(input: string) {
 }
 
 function showRounded(input: string, mode: RoundingMode) {
-  const result = valueOrThrow(convertDecimal(input, mode))
+  const result = valueOrThrow(encodeDecimalText(input, mode))
   return {
     bits: result.bits,
     spacedBinary: formatSpacedBinary(result.bits),
@@ -53,6 +53,20 @@ function showRounded(input: string, mode: RoundingMode) {
     remainderClass: result.remainderClass,
     tie: result.tie,
     incremented: result.incremented,
+    flags: result.flags,
+    steps: result.steps,
+  }
+}
+
+function showConverted(input: string, mode: RoundingMode) {
+  const result = valueOrThrow(convertDecimal(input, mode))
+  return {
+    bits: result.bits,
+    spacedBinary: result.spacedBinary,
+    hex: result.hex,
+    class: result.kind,
+    exactDecimal: result.exactDecimal,
+    shortestDecimal: result.shortestDecimal,
     flags: result.flags,
     steps: result.steps,
   }
@@ -101,6 +115,13 @@ const sections: PlaygroundSection[] = [
     initialInput: '0.1',
     usesMode: true,
     run: showRounded,
+  },
+  {
+    title: 'convertDecimal',
+    inputLabel: 'Decimal text',
+    initialInput: '12.375',
+    usesMode: true,
+    run: showConverted,
   },
   {
     title: 'decode',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { convertDecimal } from '../convert'
+import { encodeDecimalText } from '../convert'
 import { decodeBits } from '../decode'
 import { roundToSingle } from '../encode'
 import {
@@ -13,7 +13,7 @@ import { type RoundingMode, roundingModes } from '../types'
 import { unwrapResult } from './unwrap-result.testing'
 
 function convertFully(text: string, mode: RoundingMode = 'nearest') {
-  return unwrapResult(convertDecimal(text, mode))
+  return unwrapResult(encodeDecimalText(text, mode))
 }
 
 function convert(text: string, mode: RoundingMode = 'nearest'): number {

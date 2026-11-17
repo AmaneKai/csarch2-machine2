@@ -10,6 +10,12 @@ export interface Step {
   explanation: string
   lines: string[]
   values: Record<string, StepValue>
+  table?: StepTable
+}
+
+export interface StepTable {
+  columns: string[]
+  rows: string[][]
 }
 
 export interface ExactRational {
@@ -56,6 +62,20 @@ export interface EncodeResult {
   remainderClass: RemainderClass
   tie: boolean
   incremented: boolean
+  unbiasedExponent: number
+  quantumExponent: number
   flags: RoundingFlags
+  steps: Step[]
+}
+
+export interface ConversionResult {
+  bits: number
+  spacedBinary: string
+  hex: string
+  kind: Binary32Class
+  exactDecimal: string
+  shortestDecimal: string
+  flags: RoundingFlags
+  encoding: EncodeResult
   steps: Step[]
 }

@@ -29,6 +29,8 @@ type CommonDetails = Pick<
   | 'remainderClass'
   | 'tie'
   | 'incremented'
+  | 'unbiasedExponent'
+  | 'quantumExponent'
 >
 
 interface DroppedBits {
@@ -73,6 +75,8 @@ export function roundToSingle(
     remainderClass: rounding.remainderClass,
     tie: rounding.tie,
     incremented: rounding.incremented,
+    unbiasedExponent: exponent,
+    quantumExponent,
   }
   const explanationSteps = [
     buildNormalizeStep(negative, numerator, denominator, exponent, quantumExponent),
@@ -140,6 +144,8 @@ function untouchedDetails(mode: RoundingMode, keptBits: string): CommonDetails {
     remainderClass: 'exact',
     tie: false,
     incremented: false,
+    unbiasedExponent: 0,
+    quantumExponent: 0,
   }
 }
 
