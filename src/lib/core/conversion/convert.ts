@@ -1,10 +1,15 @@
 import { buildConversionSteps } from './conversion-steps'
-import { infinityWithSign, quietNaN, roundToSingle, specialValueResult } from './encode'
-import { formatExactDecimal, formatHex, formatShortestDecimal, formatSpacedBinary } from './format'
-import { parseDecimal } from './parse'
-import type { Result } from './result'
-import { succeed } from './result'
-import type { ConversionResult, EncodeResult, ParsedDecimal, RoundingMode } from './types'
+import { infinityWithSign, quietNaN, roundToSingle, specialValueResult } from '../binary32'
+import {
+  formatExactDecimal,
+  formatHex,
+  formatShortestDecimal,
+  formatSpacedBinary,
+} from '../binary32'
+import { parseDecimal } from '../parsing'
+import type { Result } from '../shared'
+import { succeed } from '../shared'
+import type { ConversionResult, EncodeResult, ParsedDecimal, RoundingMode } from '../shared'
 
 function encodeParsedDecimal(parsed: ParsedDecimal, mode: RoundingMode): EncodeResult {
   if (parsed.kind === 'nan') return specialValueResult(quietNaN(), mode)

@@ -7,9 +7,9 @@ import {
   assertSign,
   maximumExponentField,
 } from './decode'
-import { describeLargeInteger, floorLogarithm, scaleByPower, toBinaryField } from './exact-math'
-import { assertRoundingMode, type QuotientRounding, roundQuotient } from './rounding'
-import type { EncodeResult, RoundingFlags, RoundingMode, Step } from './types'
+import { describeLargeInteger, floorLogarithm, scaleByPower, toBinaryField } from '../shared'
+import { assertRoundingMode, type QuotientRounding, roundQuotient } from '../shared'
+import type { EncodeResult, RoundingFlags, RoundingMode, Step } from '../shared'
 
 const subnormalQuantumExponent = 1 - exponentBias - fractionBitCount
 const significandBitCount = fractionBitCount + 1

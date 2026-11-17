@@ -1,4 +1,4 @@
-import type { RoundingMode } from '../types'
+import type { RoundingMode } from '../shared'
 
 const scratchFloat = new Float32Array(1)
 const scratchBits = new Uint32Array(scratchFloat.buffer)

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { type DigitCountMode, type NumberFormat, type RoundDemo, roundDemo } from '../round-demo'
-import { roundingModes } from '../types'
-import { createRandom } from './float32-oracle.testing'
-import { errorOf, unwrapResult } from './unwrap-result.testing'
+import { roundingModes } from '../../shared'
+import { createRandom } from '../../test-support/float32-oracle.testing'
+import { errorOf, unwrapResult } from '../../test-support/unwrap-result.testing'
 
 function demoOf(
   text: string,

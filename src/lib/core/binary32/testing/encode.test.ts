@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { encodeDecimalText } from '../convert'
+import { encodeDecimalText } from '../../conversion'
 import { decodeBits } from '../decode'
 import { roundToSingle } from '../encode'
 import {
@@ -8,9 +8,9 @@ import {
   hostNearestBits,
   oracleBits,
   randomDouble,
-} from './float32-oracle.testing'
-import { type RoundingMode, roundingModes } from '../types'
-import { unwrapResult } from './unwrap-result.testing'
+} from '../../test-support/float32-oracle.testing'
+import { type RoundingMode, roundingModes } from '../../shared'
+import { unwrapResult } from '../../test-support/unwrap-result.testing'
 
 function convertFully(text: string, mode: RoundingMode = 'nearest') {
   return unwrapResult(encodeDecimalText(text, mode))

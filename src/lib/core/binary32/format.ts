@@ -1,8 +1,8 @@
 import { decodeBits, toDyadic } from './decode'
 import { roundToSingle } from './encode'
-import { floorLogarithm, powerOf, scaleByPower, toBinaryField } from './exact-math'
-import { roundQuotient } from './rounding'
-import type { DecodedBinary32 } from './types'
+import { floorLogarithm, powerOf, scaleByPower, toBinaryField } from '../shared'
+import { roundQuotient } from '../shared'
+import type { DecodedBinary32 } from '../shared'
 
 const maximumShortestDigits = 9
 const plainNotationMaximumPoint = 21

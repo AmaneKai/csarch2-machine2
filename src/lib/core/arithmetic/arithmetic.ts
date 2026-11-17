@@ -1,0 +1,156 @@
+import { addFinite } from './add-binary32'
+import {
+  buildCheckSpecialStep,
+  buildConversionStep,
+  buildDecodeStep,
+  buildResultStep,
+  buildSubnormalOperandsStep,
+} from './arithmetic-common-steps'
+import { findAddSpecialCase, findMultiplySpecialCase } from './arithmetic-special-cases'
+import type {
+  ArithmeticOperation,
+  ArithmeticResult,
+  ComputedOutcome,
+  ConvertedOperand,
+  OperandFormat,
+  OperandInput,
+  OperandLabel,
+} from './arithmetic-types'
+import { decodeBits } from '../binary32'
+import { encodeDecimalText } from '../conversion'
+import {
+  formatExactDecimal,
+  formatHex,
+  formatShortestDecimal,
+  formatSpacedBinary,
+} from '../binary32'
+import { multiplyFinite } from './multiply-binary32'
+import { parseHex32 } from '../parsing'
+import { fail, type Result, succeed } from '../shared'
+import { assertRoundingMode } from '../shared'
+import type { RoundingMode, Step } from '../shared'
+
+interface ReadOperand {
+  operand: ConvertedOperand
+  conversionStep: Step | null
+}
+
+function assertOperation(operation: string): asserts operation is ArithmeticOperation {
+  if (operation !== 'add' && operation !== 'mul') {
+    throw new Error(`Unknown operation "${operation}". Use add or mul.`)
+  }
+}
+
+function assertOperandFormat(format: string): asserts format is OperandFormat {
+  if (format !== 'decimal' && format !== 'hex') {
+    throw new Error(`Unknown operand format "${format}". Use decimal or hex.`)
+  }
+}
+
+function describeOperand(
+  label: OperandLabel,
+  input: OperandInput,
+  bits: number,
+  conversion: Pick<ConvertedOperand, 'conversionExact' | 'conversionFlags'>,
+): ConvertedOperand {
+  const decoded = decodeBits(bits)
+  return {
+    label,
+    format: input.format,
+    text: input.text,
+    bits,
+    hex: formatHex(bits),
+    spacedBinary: formatSpacedBinary(bits),
+    exactDecimal: formatExactDecimal(bits),
+    kind: decoded.kind,
+    decoded,
+    ...conversion,
+  }
+}
+
+function readOperand(
+  label: OperandLabel,
+  input: OperandInput,
+  mode: RoundingMode,
+): Result<ReadOperand> {
+  assertOperandFormat(input.format)
+
+  if (input.format === 'hex') {
+    const parsed = parseHex32(input.text)
+    if (!parsed.ok) return fail(`Operand ${label}: ${parsed.error}`)
+    const conversion = { conversionExact: null, conversionFlags: null }
+    return succeed({
+      operand: describeOperand(label, input, parsed.value, conversion),
+      conversionStep: null,
+    })
+  }
+
+  const encoded = encodeDecimalText(input.text, mode)
+  if (!encoded.ok) return fail(`Operand ${label}: ${encoded.error}`)
+  const conversion = {
+    conversionExact: !encoded.value.flags.inexact,
+    conversionFlags: encoded.value.flags,
+  }
+  const operand = describeOperand(label, input, encoded.value.bits, conversion)
+  return succeed({ operand, conversionStep: buildConversionStep(operand, encoded.value) })
+}
+
+function computeFinite(
+  operation: ArithmeticOperation,
+  left: ConvertedOperand,
+  right: ConvertedOperand,
+  mode: RoundingMode,
+): ComputedOutcome {
+  if (operation === 'add') return addFinite(left.decoded, right.decoded, mode)
+  return multiplyFinite(left.decoded, right.decoded, mode)
+}
+
+export function arithmetic(
+  a: OperandInput,
+  b: OperandInput,
+  operation: ArithmeticOperation,
+  mode: RoundingMode = 'nearest',
+): Result<ArithmeticResult> {
+  assertOperation(operation)
+  assertRoundingMode(mode)
+
+  const readLeft = readOperand('A', a, mode)
+  if (!readLeft.ok) return readLeft
+  const readRight = readOperand('B', b, mode)
+  if (!readRight.ok) return readRight
+
+  const left = readLeft.value.operand
+  const right = readRight.value.operand
+  const special =
+    operation === 'add'
+      ? findAddSpecialCase(left.decoded, right.decoded, mode)
+      : findMultiplySpecialCase(left.decoded, right.decoded)
+
+  const introduction = [
+    readLeft.value.conversionStep,
+    readRight.value.conversionStep,
+    buildDecodeStep(left.decoded, right.decoded),
+    buildSubnormalOperandsStep(left.decoded, right.decoded),
+    buildCheckSpecialStep(left.decoded, right.decoded, special?.id ?? null),
+  ].filter((step): step is Step => step !== null)
+
+  const outcome: ComputedOutcome = special
+    ? { bits: special.bits, flags: special.flags, steps: [special.step] }
+    : computeFinite(operation, left, right, mode)
+  const finalBits = outcome.bits
+  const decodedResult = decodeBits(finalBits)
+
+  return succeed({
+    bits: finalBits,
+    spacedBinary: formatSpacedBinary(finalBits),
+    hex: formatHex(finalBits),
+    exactDecimal: formatExactDecimal(finalBits),
+    shortestDecimal: formatShortestDecimal(finalBits),
+    kind: decodedResult.kind,
+    flags: outcome.flags,
+    operation,
+    mode,
+    operands: [left, right],
+    steps: [...introduction, ...outcome.steps, buildResultStep(finalBits, outcome.flags)],
+  })
+}

@@ -8,5 +8,4 @@ export const featureFlags = {
   conversion: enabled(import.meta.env.VITE_FEATURE_CONVERSION),
   rounding: enabled(import.meta.env.VITE_FEATURE_ROUNDING),
   arithmetic: enabled(import.meta.env.VITE_FEATURE_ARITHMETIC),
-  playground: enabled(import.meta.env.VITE_FEATURE_PLAYGROUND),
 }

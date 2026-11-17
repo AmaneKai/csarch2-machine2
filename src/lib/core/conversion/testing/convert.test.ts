@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { convertDecimal } from '../convert'
-import { decodeBits } from '../decode'
-import { roundingModes } from '../types'
-import type { ConversionResult, RoundingMode, Step } from '../types'
+import { decodeBits } from '../../binary32'
+import { roundingModes } from '../../shared'
+import type { ConversionResult, RoundingMode, Step } from '../../shared'
 import {
   createRandom,
   exactDecimalOfDouble,
   hostNearestBits,
   oracleBits,
   randomDouble,
-} from './float32-oracle.testing'
-import { errorOf, unwrapResult } from './unwrap-result.testing'
+} from '../../test-support/float32-oracle.testing'
+import { errorOf, unwrapResult } from '../../test-support/unwrap-result.testing'
 
 function convertFully(text: string, mode: RoundingMode = 'nearest'): ConversionResult {
   return unwrapResult(convertDecimal(text, mode))

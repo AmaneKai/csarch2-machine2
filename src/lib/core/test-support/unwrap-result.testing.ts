@@ -1,4 +1,4 @@
-import type { Result } from '../result'
+import type { Result } from '../shared'
 
 export function unwrapResult<Value>(result: Result<Value>): Value {
   if (!result.ok) throw new Error(`Expected success but got error: ${result.error}`)

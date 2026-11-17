@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatExactDecimal, formatHex, formatShortestDecimal, formatSpacedBinary } from '../format'
-import { createRandom, hostValueOfBits } from './float32-oracle.testing'
+import { createRandom, hostValueOfBits } from '../../test-support/float32-oracle.testing'
 
 describe('Test 1 - spaced binary and hex [Positive]', () => {
   describe('Given: 12.375 (0x41460000)', () => {

@@ -1,4 +1,4 @@
-import type { Binary32Class, DecodedBinary32 } from './types'
+import type { Binary32Class, DecodedBinary32 } from '../shared'
 
 export const exponentBias = 127
 export const fractionBitCount = 23

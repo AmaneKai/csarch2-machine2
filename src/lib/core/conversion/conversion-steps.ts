@@ -1,13 +1,13 @@
-import { exponentBias, fractionBitCount } from './decode'
-import { toBinaryField } from './exact-math'
-import { formatHex, formatSpacedBinary } from './format'
+import { exponentBias, fractionBitCount } from '../binary32'
+import { toBinaryField } from '../shared'
+import { formatHex, formatSpacedBinary } from '../binary32'
 import {
   expandFractionPart,
   expandIntegerPart,
   type FractionExpansion,
   type IntegerExpansion,
 } from './positional-expansion'
-import type { EncodeResult, ExactRational, ParsedDecimal, Step } from './types'
+import type { EncodeResult, ExactRational, ParsedDecimal, Step } from '../shared'
 
 const minimumNormalExponent = 1 - exponentBias
 const significandBitCount = fractionBitCount + 1

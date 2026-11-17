@@ -1,15 +1,15 @@
-import { floorLogarithm, powerOf, scaleByPower } from './exact-math'
-import { formatDyadicDecimal } from './format'
-import { parseBinaryNumber, parseDecimal } from './parse'
-import { fail, type Result, succeed } from './result'
-import { type QuotientRounding, roundQuotient } from './rounding'
+import { floorLogarithm, powerOf, scaleByPower } from '../shared'
+import { formatDyadicDecimal } from '../binary32'
+import { parseBinaryNumber, parseDecimal } from '../parsing'
+import { fail, type Result, succeed } from '../shared'
+import { type QuotientRounding, roundQuotient } from '../shared'
 import {
   type ExactRational,
   type RemainderClass,
   type RoundingMode,
   roundingModes,
   type Step,
-} from './types'
+} from '../shared'
 
 export type NumberFormat = 'decimal' | 'binary'
 export type DigitCountMode = 'frac' | 'sig'
