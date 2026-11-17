@@ -1,12 +1,14 @@
-import type { ArithmeticFlags, ConvertedOperand } from './arithmetic-types'
-import { toBinaryField } from '../shared'
 import {
   formatExactDecimal,
+  formatGroupedBinary,
   formatHex,
+  formatNibbleBinary,
   formatShortestDecimal,
   formatSpacedBinary,
 } from '../binary32'
 import type { DecodedBinary32, EncodeResult, Step, StepValue } from '../shared'
+import { toBinaryField } from '../shared'
+import type { ArithmeticFlags, ConvertedOperand } from './arithmetic-types'
 
 const significandWidth = 24
 const fractionWidth = 23
@@ -151,6 +153,8 @@ export function buildCheckSpecialStep(
 export function buildResultStep(bits: number, flags: ArithmeticFlags): Step {
   const hex = formatHex(bits)
   const spacedBinary = formatSpacedBinary(bits)
+  const groupedBinary = formatGroupedBinary(bits)
+  const nibbleBinary = formatNibbleBinary(bits)
   const exactDecimal = formatExactDecimal(bits)
   const shortestDecimal = formatShortestDecimal(bits)
   return {
@@ -159,6 +163,7 @@ export function buildResultStep(bits: number, flags: ArithmeticFlags): Step {
     explanation: 'The rounded result in binary32, with its value in decimal.',
     lines: [
       `binary = ${spacedBinary}`,
+      `grouped by 4 = ${groupedBinary}`,
       `hex = ${hex}`,
       `exact decimal = ${exactDecimal}`,
       `shortest decimal = ${shortestDecimal}`,
@@ -168,6 +173,8 @@ export function buildResultStep(bits: number, flags: ArithmeticFlags): Step {
       bits,
       hex,
       spacedBinary,
+      groupedBinary,
+      nibbleBinary,
       exactDecimal,
       shortestDecimal,
       invalid: flags.invalid,

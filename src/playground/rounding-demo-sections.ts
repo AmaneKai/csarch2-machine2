@@ -1,4 +1,5 @@
 import { type DigitCountMode, type NumberFormat, roundDemo } from '../lib/core'
+import { roundingPresets } from './preset-catalog'
 import { type ControlValues, type PlaygroundSection, valueOrThrow } from './section-types'
 
 function parseDigitCount(text: string): number {
@@ -25,6 +26,7 @@ export const roundingDemoSections: PlaygroundSection[] = [
       { name: 'digits', label: 'Digits', initial: '2' },
       { name: 'countMode', label: 'Count mode', initial: 'frac', options: ['frac', 'sig'] },
     ],
+    presets: roundingPresets,
     run: showRoundDemo,
   },
 ]

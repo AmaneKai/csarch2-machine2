@@ -1,3 +1,16 @@
+import {
+  decodeBits,
+  formatExactDecimal,
+  formatGroupedBinary,
+  formatHex,
+  formatNibbleBinary,
+  formatShortestDecimal,
+  formatSpacedBinary,
+} from '../binary32'
+import { encodeDecimalText } from '../conversion'
+import { parseHex32 } from '../parsing'
+import type { RoundingMode, Step } from '../shared'
+import { assertRoundingMode, fail, type Result, succeed } from '../shared'
 import { addFinite } from './add-binary32'
 import {
   buildCheckSpecialStep,
@@ -8,6 +21,7 @@ import {
 } from './arithmetic-common-steps'
 import { findAddSpecialCase, findMultiplySpecialCase } from './arithmetic-special-cases'
 import type {
+  AdditionMethod,
   ArithmeticOperation,
   ArithmeticResult,
   ComputedOutcome,
@@ -16,19 +30,7 @@ import type {
   OperandInput,
   OperandLabel,
 } from './arithmetic-types'
-import { decodeBits } from '../binary32'
-import { encodeDecimalText } from '../conversion'
-import {
-  formatExactDecimal,
-  formatHex,
-  formatShortestDecimal,
-  formatSpacedBinary,
-} from '../binary32'
 import { multiplyFinite } from './multiply-binary32'
-import { parseHex32 } from '../parsing'
-import { fail, type Result, succeed } from '../shared'
-import { assertRoundingMode } from '../shared'
-import type { RoundingMode, Step } from '../shared'
 
 interface ReadOperand {
   operand: ConvertedOperand
@@ -38,6 +40,12 @@ interface ReadOperand {
 function assertOperation(operation: string): asserts operation is ArithmeticOperation {
   if (operation !== 'add' && operation !== 'mul') {
     throw new Error(`Unknown operation "${operation}". Use add or mul.`)
+  }
+}
+
+function assertAdditionMethod(method: string): asserts method is AdditionMethod {
+  if (method !== 'no-grs' && method !== 'exact') {
+    throw new Error(`Unknown addition method "${method}". Use no-grs or exact.`)
   }
 }
 
@@ -100,8 +108,9 @@ function computeFinite(
   left: ConvertedOperand,
   right: ConvertedOperand,
   mode: RoundingMode,
+  method: AdditionMethod,
 ): ComputedOutcome {
-  if (operation === 'add') return addFinite(left.decoded, right.decoded, mode)
+  if (operation === 'add') return addFinite(left.decoded, right.decoded, mode, method)
   return multiplyFinite(left.decoded, right.decoded, mode)
 }
 
@@ -110,9 +119,11 @@ export function arithmetic(
   b: OperandInput,
   operation: ArithmeticOperation,
   mode: RoundingMode = 'nearest',
+  method: AdditionMethod = 'no-grs',
 ): Result<ArithmeticResult> {
   assertOperation(operation)
   assertRoundingMode(mode)
+  assertAdditionMethod(method)
 
   const readLeft = readOperand('A', a, mode)
   if (!readLeft.ok) return readLeft
@@ -136,13 +147,15 @@ export function arithmetic(
 
   const outcome: ComputedOutcome = special
     ? { bits: special.bits, flags: special.flags, steps: [special.step] }
-    : computeFinite(operation, left, right, mode)
+    : computeFinite(operation, left, right, mode, method)
   const finalBits = outcome.bits
   const decodedResult = decodeBits(finalBits)
 
   return succeed({
     bits: finalBits,
     spacedBinary: formatSpacedBinary(finalBits),
+    groupedBinary: formatGroupedBinary(finalBits),
+    nibbleBinary: formatNibbleBinary(finalBits),
     hex: formatHex(finalBits),
     exactDecimal: formatExactDecimal(finalBits),
     shortestDecimal: formatShortestDecimal(finalBits),
@@ -150,6 +163,7 @@ export function arithmetic(
     flags: outcome.flags,
     operation,
     mode,
+    method,
     operands: [left, right],
     steps: [...introduction, ...outcome.steps, buildResultStep(finalBits, outcome.flags)],
   })

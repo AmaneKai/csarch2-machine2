@@ -24,6 +24,13 @@ function initialValues(section: PlaygroundSection): ControlValues {
 
 let controlValues = $state(sections.map(initialValues))
 let outputs = $state(sections.map(() => ''))
+
+function loadPreset(index: number, presetId: string) {
+  const preset = sections[index].presets?.find((candidate) => candidate.id === presetId)
+  if (!preset) return
+  controlValues[index] = { ...preset.values }
+  outputs[index] = ''
+}
 </script>
 
 <h1>Machine 2 playground</h1>
@@ -32,6 +39,18 @@ let outputs = $state(sections.map(() => ''))
 {#each sections as section, index (section.title)}
   <section>
     <h2>{section.title}</h2>
+    {#if section.presets}
+      <label for="{section.title}-preset">Load a test case</label>
+      <select
+        id="{section.title}-preset"
+        onchange={(event) => loadPreset(index, event.currentTarget.value)}
+      >
+        <option value="">(choose a test case)</option>
+        {#each section.presets as preset (preset.id)}
+          <option value={preset.id}>{preset.label}</option>
+        {/each}
+      </select>
+    {/if}
     {#each section.controls as control (control.name)}
       <label for="{section.title}-{control.name}">{control.label}</label>
       {#if control.options}

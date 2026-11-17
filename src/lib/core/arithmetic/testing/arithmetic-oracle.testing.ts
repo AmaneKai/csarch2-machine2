@@ -1,5 +1,5 @@
-import { hostValueOfBits, oracleBits } from '../../test-support/float32-oracle.testing'
 import type { RoundingMode } from '../../shared'
+import { hostValueOfBits, oracleBits } from '../../test-support/float32-oracle.testing'
 
 const negativeZeroBits = 0x80000000
 
@@ -61,4 +61,52 @@ export function randomCancellingBits(random: () => number, anchorBits: number): 
   return nudged >= 0 && nudged <= 0xffffffff && Math.floor(nudged / 2 ** 23) % 256 !== 255
     ? nudged
     : flippedSign
+}
+
+function roundScaled(value: number, negative: boolean, mode: RoundingMode): number {
+  const floor = Math.floor(value)
+  const fraction = value - floor
+  if (fraction === 0 || mode === 'chop') return floor
+  if (mode === 'up') return negative ? floor : floor + 1
+  if (mode === 'down') return negative ? floor + 1 : floor
+  if (fraction < 0.5) return floor
+  if (fraction > 0.5) return floor + 1
+  return floor % 2 === 0 ? floor : floor + 1
+}
+
+export interface NoGrsSum {
+  bits: number
+  exactValue: number
+  operandInexact: boolean
+}
+
+export function oracleNoGrsSum(leftBits: number, rightBits: number, mode: RoundingMode): NoGrsSum {
+  const leftValue = hostValueOfBits(leftBits)
+  const rightValue = hostValueOfBits(rightBits)
+  if (isZeroBits(leftBits) || isZeroBits(rightBits)) {
+    return {
+      bits: oracleSumBits(leftBits, rightBits, mode),
+      exactValue: leftValue + rightValue,
+      operandInexact: false,
+    }
+  }
+  const leftIsHigh = effectiveExponentField(leftBits) >= effectiveExponentField(rightBits)
+  const highValue = leftIsHigh ? leftValue : rightValue
+  const lowValue = leftIsHigh ? rightValue : leftValue
+  const unit = 2 ** (effectiveExponentField(leftIsHigh ? leftBits : rightBits) - 150)
+
+  const lowScaled = Math.abs(lowValue) / unit
+  const lowRounded = roundScaled(lowScaled, lowValue < 0, mode)
+  const total = highValue / unit + Math.sign(lowValue) * lowRounded
+  const exactValue = total * unit
+  const bits = total === 0 ? (mode === 'down' ? negativeZeroBits : 0) : oracleBits(exactValue, mode)
+  return { bits, exactValue, operandInexact: lowRounded !== lowScaled }
+}
+
+export function oracleNoGrsSumBits(
+  leftBits: number,
+  rightBits: number,
+  mode: RoundingMode,
+): number {
+  return oracleNoGrsSum(leftBits, rightBits, mode).bits
 }

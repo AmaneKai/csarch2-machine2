@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { convertDecimal } from '../convert'
 import { decodeBits } from '../../binary32'
-import { roundingModes } from '../../shared'
 import type { ConversionResult, RoundingMode, Step } from '../../shared'
+import { roundingModes } from '../../shared'
 import {
   createRandom,
   exactDecimalOfDouble,
@@ -11,6 +10,7 @@ import {
   randomDouble,
 } from '../../test-support/float32-oracle.testing'
 import { errorOf, unwrapResult } from '../../test-support/unwrap-result.testing'
+import { convertDecimal } from '../convert'
 
 function convertFully(text: string, mode: RoundingMode = 'nearest'): ConversionResult {
   return unwrapResult(convertDecimal(text, mode))
@@ -414,4 +414,58 @@ describe('Test 14 - directed modes against the oracle [Positive]', () => {
       })
     })
   })
+})
+
+describe('Test 15 - grouped binary output from the lectures [Positive]', () => {
+  const cases: [string, string, string, string][] = [
+    [
+      '39',
+      '0x421C0000',
+      '0 1000 0100 001 1100 0000 0000 0000 0000',
+      '0100 0010 0001 1100 0000 0000 0000 0000',
+    ],
+    [
+      '-2496',
+      '0xC51C0000',
+      '1 1000 1010 001 1100 0000 0000 0000 0000',
+      '1100 0101 0001 1100 0000 0000 0000 0000',
+    ],
+    [
+      '-0.0380859375',
+      '0xBD1C0000',
+      '1 0111 1010 001 1100 0000 0000 0000 0000',
+      '1011 1101 0001 1100 0000 0000 0000 0000',
+    ],
+    [
+      '4',
+      '0x40800000',
+      '0 1000 0001 000 0000 0000 0000 0000 0000',
+      '0100 0000 1000 0000 0000 0000 0000 0000',
+    ],
+    [
+      '2.5',
+      '0x40200000',
+      '0 1000 0000 010 0000 0000 0000 0000 0000',
+      '0100 0000 0010 0000 0000 0000 0000 0000',
+    ],
+    [
+      '-128',
+      '0xC3000000',
+      '1 1000 0110 000 0000 0000 0000 0000 0000',
+      '1100 0011 0000 0000 0000 0000 0000 0000',
+    ],
+  ]
+  describe.each(cases)(
+    'Given: "%s" (an example from lecture NLec 9)',
+    (text, hex, grouped, nibble) => {
+      describe('When: it is converted', () => {
+        it(`Then: the hex is ${hex} and the grouped forms match the lecture`, () => {
+          const result = unwrapResult(convertDecimal(text, 'nearest'))
+          expect(result.hex).toBe(hex)
+          expect(result.groupedBinary).toBe(grouped)
+          expect(result.nibbleBinary).toBe(nibble)
+        })
+      })
+    },
+  )
 })

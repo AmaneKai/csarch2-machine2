@@ -1,9 +1,8 @@
-import type { ComputedOutcome } from './arithmetic-types'
-import { toDyadic } from '../binary32'
-import { roundToSingle } from '../binary32'
-import { scaleByPower, toBinaryField } from '../shared'
-import { buildRoundingStep } from './rounding-step'
+import { roundToSingle, toDyadic } from '../binary32'
 import type { DecodedBinary32, RoundingMode, Step } from '../shared'
+import { roundQuotient, scaleByPower, toBinaryField } from '../shared'
+import type { AdditionMethod, ComputedOutcome } from './arithmetic-types'
+import { buildRoundingStep } from './rounding-step'
 
 interface Magnitude {
   label: 'A' | 'B'
@@ -19,6 +18,7 @@ interface Alignment {
   width: number
   highAligned: bigint
   lowAligned: bigint
+  gridExponent: number
 }
 
 interface Combination {
@@ -44,6 +44,7 @@ function align(left: Magnitude, right: Magnitude): Alignment {
     width: significandWidth + shift,
     highAligned: high.significand << BigInt(shift),
     lowAligned: low.significand,
+    gridExponent: low.exponent,
   }
 }
 
@@ -58,7 +59,7 @@ function combine(alignment: Alignment): Combination {
   return { sum: lowAligned - highAligned, negative: low.negative, subtracting: true }
 }
 
-function buildAlignStep(alignment: Alignment): Step {
+function buildAlignStep(alignment: Alignment, method: AdditionMethod): Step {
   const { high, low, shift, width, highAligned, lowAligned } = alignment
   const lowBits = toBinaryField(lowAligned, width)
   const highBits = toBinaryField(highAligned, width)
@@ -68,12 +69,16 @@ function buildAlignStep(alignment: Alignment): Step {
     id: 'align',
     title: 'Align the exponents',
     explanation:
-      'Shift the operand with the smaller exponent right until the exponents match. Every shifted bit is kept, so the full-width sum is exact: there are no guard, round or sticky bits.',
+      method === 'exact'
+        ? 'Shift the operand with the smaller exponent right until the exponents match. Every shifted bit is kept, so the full-width sum is exact.'
+        : 'Shift the operand with the smaller exponent right until the exponents match. All shifted bits are shown here, but this machine has no guard, round or sticky bits: the next step rounds them away.',
     lines: [
       `operand ${high.label} has the larger exponent; operand ${low.label} is shifted right by ${shift}`,
       `A = ${alignedFor('A')}`,
       `B = ${alignedFor('B')}`,
-      shift === 0 ? 'nothing is shifted out' : `shifted-out bits (kept) = ${shiftedOutBits}`,
+      shift === 0
+        ? 'nothing is shifted out'
+        : `shifted-out bits (${method === 'exact' ? 'kept' : 'rounded away next'}) = ${shiftedOutBits}`,
     ],
     values: {
       shiftedOperand: low.label,
@@ -84,6 +89,7 @@ function buildAlignStep(alignment: Alignment): Step {
       shiftedOutBits,
       alignedWidth: width,
       gridExponent: low.exponent,
+      method,
     },
   }
 }
@@ -114,19 +120,24 @@ function buildAddStep(alignment: Alignment, combination: Combination): Step {
   }
 }
 
-function buildCancellationOutcome(alignment: Alignment, mode: RoundingMode): ComputedOutcome {
+function buildCancellationOutcome(
+  alignment: Alignment,
+  mode: RoundingMode,
+  operandRoundingInexact: boolean,
+): ComputedOutcome {
   const bits = mode === 'down' ? 0x80000000 : 0
   const step: Step = {
     id: 'special-cancellation',
     title: 'Special case: exact cancellation',
-    explanation:
-      'The two operands have the same magnitude and opposite signs, so the exact sum is zero. The result is +0, except when rounding down, where it is -0.',
+    explanation: operandRoundingInexact
+      ? 'After the shifted operand was rounded, the two significands are equal with opposite signs, so the sum is zero. The result is +0, except when rounding down, where it is -0.'
+      : 'The two operands have the same magnitude and opposite signs, so the exact sum is zero. The result is +0, except when rounding down, where it is -0.',
     lines: [`x + (-x) = ${mode === 'down' ? '-0' : '+0'} (mode ${mode})`],
     values: { specialCase: 'special-cancellation', resultBits: bits, shiftAmount: alignment.shift },
   }
   return {
     bits,
-    flags: { invalid: false, overflow: false, underflow: false, inexact: false },
+    flags: { invalid: false, overflow: false, underflow: false, inexact: operandRoundingInexact },
     steps: [step],
   }
 }
@@ -145,7 +156,7 @@ function buildNormalizeStep(
     explanation:
       'Move the binary point so exactly one 1 is left of it. A carry out of the top bit shifts right by 1. Cancellation can shift left by several places.',
     lines: [
-      `exact result = ${exactIntegerBits} x 2^${alignment.low.exponent}`,
+      `exact result = ${exactIntegerBits} x 2^${alignment.gridExponent}`,
       normalizeShift === 0
         ? 'already normalized'
         : `shift ${Math.abs(normalizeShift)} place(s) ${direction}`,
@@ -154,10 +165,61 @@ function buildNormalizeStep(
     values: {
       exactSign: combination.negative ? 1 : 0,
       exactIntegerBits,
-      exactWeightExponent: alignment.low.exponent,
+      exactWeightExponent: alignment.gridExponent,
       normalizeShift,
       unbiasedExponent: exponent,
     },
+  }
+}
+
+interface RoundedOperand {
+  alignment: Alignment
+  step: Step
+  inexact: boolean
+}
+
+function roundShiftedOperand(alignment: Alignment, mode: RoundingMode): RoundedOperand {
+  const { high, low, shift, width, lowAligned } = alignment
+  const rounding = roundQuotient(low.significand, 1n << BigInt(shift), low.negative, mode)
+  const lowBits = toBinaryField(lowAligned, width)
+  const shiftedOutBits = shift === 0 ? '' : lowBits.slice(significandWidth)
+  const roundedBits = toBinaryField(rounding.chosen, significandWidth)
+  const inexact = rounding.remainderClass !== 'exact'
+  const step: Step = {
+    id: 'round-operand',
+    title: `Round the shifted operand (${mode})`,
+    explanation:
+      'This machine keeps only 24 bits and has no guard, round or sticky bits. The bits that fell off the shifted operand are rounded away with the rounding mode, and the sum is built from the rounded value.',
+    lines: [
+      shift === 0
+        ? `operand ${low.label} was not shifted: nothing to round`
+        : `operand ${low.label} keeps ${lowBits.slice(0, significandWidth)} and drops ${shiftedOutBits}`,
+      `dropped part compared with half: ${rounding.remainderClass}, tie = ${rounding.tie}`,
+      `rounded operand ${low.label} = ${roundedBits}${rounding.incremented ? ' (rounded up in magnitude)' : ''}`,
+    ],
+    values: {
+      mode,
+      shiftedOperand: low.label,
+      shiftAmount: shift,
+      windowBits: lowBits.slice(0, significandWidth),
+      shiftedOutBits,
+      roundedBits,
+      remainderClass: rounding.remainderClass,
+      tie: rounding.tie,
+      increment: rounding.incremented,
+      lostPrecision: inexact,
+    },
+  }
+  return {
+    alignment: {
+      ...alignment,
+      width: significandWidth,
+      highAligned: high.significand,
+      lowAligned: rounding.chosen,
+      gridExponent: high.exponent,
+    },
+    step,
+    inexact,
   }
 }
 
@@ -165,26 +227,36 @@ export function addFinite(
   left: DecodedBinary32,
   right: DecodedBinary32,
   mode: RoundingMode,
+  method: AdditionMethod,
 ): ComputedOutcome {
-  const alignment = align(readMagnitude('A', left), readMagnitude('B', right))
-  const alignStep = buildAlignStep(alignment)
+  const exactAlignment = align(readMagnitude('A', left), readMagnitude('B', right))
+  const alignStep = buildAlignStep(exactAlignment, method)
+  const rounded = method === 'no-grs' ? roundShiftedOperand(exactAlignment, mode) : null
+  const alignment = rounded?.alignment ?? exactAlignment
+  const operandRoundingInexact = rounded?.inexact ?? false
+  const leadingSteps = rounded ? [alignStep, rounded.step] : [alignStep]
+
   const combination = combine(alignment)
   const addStep = buildAddStep(alignment, combination)
 
   if (combination.sum === 0n) {
-    const cancellation = buildCancellationOutcome(alignment, mode)
-    return { ...cancellation, steps: [alignStep, addStep, ...cancellation.steps] }
+    const cancellation = buildCancellationOutcome(alignment, mode, operandRoundingInexact)
+    return { ...cancellation, steps: [...leadingSteps, addStep, ...cancellation.steps] }
   }
 
   const sign = combination.negative ? 1 : 0
-  const exponent = alignment.low.exponent + combination.sum.toString(2).length - 1
-  const exact = scaleByPower(combination.sum, 1n, 2, alignment.low.exponent)
+  const exponent = alignment.gridExponent + combination.sum.toString(2).length - 1
+  const exact = scaleByPower(combination.sum, 1n, 2, alignment.gridExponent)
   const encoded = roundToSingle(sign, exact.numerator, exact.denominator, mode)
   return {
     bits: encoded.bits,
-    flags: { invalid: false, ...encoded.flags },
+    flags: {
+      invalid: false,
+      ...encoded.flags,
+      inexact: encoded.flags.inexact || operandRoundingInexact,
+    },
     steps: [
-      alignStep,
+      ...leadingSteps,
       addStep,
       buildNormalizeStep(alignment, combination, exponent),
       buildRoundingStep(sign, exact.numerator, exact.denominator, mode, encoded),

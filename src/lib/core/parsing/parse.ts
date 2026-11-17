@@ -1,6 +1,5 @@
-import { scaleByPower } from '../shared'
-import { fail, type Result, succeed } from '../shared'
 import type { ExactRational, ParsedDecimal } from '../shared'
+import { fail, type Result, scaleByPower, succeed } from '../shared'
 
 export const maximumDecimalExponent = 5000
 export const maximumInputLength = 10000

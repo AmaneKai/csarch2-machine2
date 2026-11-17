@@ -71,6 +71,8 @@ export interface EncodeResult {
 export interface ConversionResult {
   bits: number
   spacedBinary: string
+  groupedBinary: string
+  nibbleBinary: string
   hex: string
   kind: Binary32Class
   exactDecimal: string

@@ -1,4 +1,10 @@
-import { arithmetic, type ArithmeticOperation, type OperandFormat } from '../lib/core'
+import {
+  type AdditionMethod,
+  type ArithmeticOperation,
+  arithmetic,
+  type OperandFormat,
+} from '../lib/core'
+import { arithmeticPresets } from './preset-catalog'
 import {
   type Control,
   type ControlValues,
@@ -29,11 +35,15 @@ function showArithmetic(values: ControlValues) {
       { format: values.bFormat as OperandFormat, text: values.b },
       values.operation as ArithmeticOperation,
       readMode(values),
+      values.method as AdditionMethod,
     ),
   )
   return {
     bits: result.bits,
+    method: result.method,
     spacedBinary: result.spacedBinary,
+    groupedBinary: result.groupedBinary,
+    nibbleBinary: result.nibbleBinary,
     hex: result.hex,
     class: result.kind,
     exactDecimal: result.exactDecimal,
@@ -61,7 +71,14 @@ export const arithmeticSections: PlaygroundSection[] = [
       ...operandControls('b', 'B', '2.25'),
       { name: 'operation', label: 'Operation', initial: 'add', options: ['add', 'mul'] },
       modeControl,
+      {
+        name: 'method',
+        label: 'Addition method',
+        initial: 'no-grs',
+        options: ['no-grs', 'exact'],
+      },
     ],
+    presets: arithmeticPresets,
     run: showArithmetic,
   },
 ]

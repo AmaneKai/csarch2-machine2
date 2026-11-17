@@ -1,4 +1,5 @@
 import { convertDecimal, encodeDecimalText, formatHex, formatSpacedBinary } from '../lib/core'
+import { convertPresets } from './preset-catalog'
 import {
   type ControlValues,
   decimalControl,
@@ -30,6 +31,8 @@ function showConverted(values: ControlValues) {
   return {
     bits: result.bits,
     spacedBinary: result.spacedBinary,
+    groupedBinary: result.groupedBinary,
+    nibbleBinary: result.nibbleBinary,
     hex: result.hex,
     class: result.kind,
     exactDecimal: result.exactDecimal,
@@ -45,5 +48,10 @@ export const conversionSections: PlaygroundSection[] = [
     controls: [{ ...decimalControl, initial: '0.1' }, modeControl],
     run: showRounded,
   },
-  { title: 'convertDecimal', controls: [decimalControl, modeControl], run: showConverted },
+  {
+    title: 'convertDecimal',
+    controls: [decimalControl, modeControl],
+    presets: convertPresets,
+    run: showConverted,
+  },
 ]

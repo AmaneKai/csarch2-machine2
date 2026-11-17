@@ -1,15 +1,19 @@
-import { buildConversionSteps } from './conversion-steps'
-import { infinityWithSign, quietNaN, roundToSingle, specialValueResult } from '../binary32'
 import {
   formatExactDecimal,
+  formatGroupedBinary,
   formatHex,
+  formatNibbleBinary,
   formatShortestDecimal,
   formatSpacedBinary,
+  infinityWithSign,
+  quietNaN,
+  roundToSingle,
+  specialValueResult,
 } from '../binary32'
 import { parseDecimal } from '../parsing'
-import type { Result } from '../shared'
+import type { ConversionResult, EncodeResult, ParsedDecimal, Result, RoundingMode } from '../shared'
 import { succeed } from '../shared'
-import type { ConversionResult, EncodeResult, ParsedDecimal, RoundingMode } from '../shared'
+import { buildConversionSteps } from './conversion-steps'
 
 function encodeParsedDecimal(parsed: ParsedDecimal, mode: RoundingMode): EncodeResult {
   if (parsed.kind === 'nan') return specialValueResult(quietNaN(), mode)
@@ -37,6 +41,8 @@ export function convertDecimal(
   return succeed({
     bits: encoding.bits,
     spacedBinary: formatSpacedBinary(encoding.bits),
+    groupedBinary: formatGroupedBinary(encoding.bits),
+    nibbleBinary: formatNibbleBinary(encoding.bits),
     hex: formatHex(encoding.bits),
     kind: encoding.kind,
     exactDecimal: formatExactDecimal(encoding.bits),

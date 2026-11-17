@@ -3,6 +3,7 @@ import type { Binary32Class, DecodedBinary32, RoundingFlags, RoundingMode, Step 
 export type OperandFormat = 'decimal' | 'hex'
 export type ArithmeticOperation = 'add' | 'mul'
 export type OperandLabel = 'A' | 'B'
+export type AdditionMethod = 'no-grs' | 'exact'
 
 export interface OperandInput {
   format: OperandFormat
@@ -33,6 +34,8 @@ export interface ConvertedOperand {
 export interface ArithmeticResult {
   bits: number
   spacedBinary: string
+  groupedBinary: string
+  nibbleBinary: string
   hex: string
   exactDecimal: string
   shortestDecimal: string
@@ -40,6 +43,7 @@ export interface ArithmeticResult {
   flags: ArithmeticFlags
   operation: ArithmeticOperation
   mode: RoundingMode
+  method: AdditionMethod
   operands: [ConvertedOperand, ConvertedOperand]
   steps: Step[]
 }

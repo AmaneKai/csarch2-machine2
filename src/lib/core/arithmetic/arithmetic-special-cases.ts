@@ -1,8 +1,13 @@
-import { composeBits, maximumExponentField } from '../binary32'
-import { infinityWithSign, quietNaN } from '../binary32'
-import { formatHex } from '../binary32'
-import { type ArithmeticFlags, noArithmeticFlags, type SpecialOutcome } from './arithmetic-types'
+import {
+  composeBits,
+  formatHex,
+  fractionBitCount,
+  infinityWithSign,
+  maximumExponentField,
+  quietNaN,
+} from '../binary32'
 import type { DecodedBinary32, RoundingMode, Step } from '../shared'
+import { type ArithmeticFlags, noArithmeticFlags, type SpecialOutcome } from './arithmetic-types'
 
 const invalidFlags: ArithmeticFlags = { ...noArithmeticFlags, invalid: true }
 
@@ -45,14 +50,22 @@ function isInfinity(decoded: DecodedBinary32): boolean {
   return decoded.kind === 'inf'
 }
 
-function propagateNan(): SpecialOutcome {
+function isSignallingNan(decoded: DecodedBinary32): boolean {
+  return decoded.kind === 'nan' && decoded.fraction < 2 ** (fractionBitCount - 1)
+}
+
+function propagateNan(left: DecodedBinary32, right: DecodedBinary32): SpecialOutcome {
+  const signalling = isSignallingNan(left) || isSignallingNan(right)
+  const flags = signalling ? invalidFlags : noArithmeticFlags
   return buildSpecialStep(
     'special-nan',
     'Special case: NaN operand',
-    'Any operation with a NaN operand gives NaN. This project outputs the quiet NaN 0x7FC00000.',
-    'at least one operand is NaN',
+    signalling
+      ? 'Any operation with a NaN operand gives NaN. A signalling NaN (its significand starts with 01) also signals the invalid operation exception, so the invalid flag is set. The result is the quiet NaN 0x7FC00000.'
+      : 'Any operation with a NaN operand gives NaN. A quiet NaN (its significand starts with 1) is simply propagated. This project outputs the quiet NaN 0x7FC00000.',
+    signalling ? 'at least one operand is a signalling NaN' : 'at least one operand is a quiet NaN',
     quietNaN(),
-    noArithmeticFlags,
+    flags,
   )
 }
 
@@ -61,7 +74,7 @@ export function findAddSpecialCase(
   right: DecodedBinary32,
   mode: RoundingMode,
 ): SpecialOutcome | null {
-  if (left.kind === 'nan' || right.kind === 'nan') return propagateNan()
+  if (left.kind === 'nan' || right.kind === 'nan') return propagateNan(left, right)
   if (isInfinity(left) || isInfinity(right)) return addWithInfinity(left, right)
   if (left.kind === 'zero' || right.kind === 'zero') return addWithZero(left, right, mode)
   return null
@@ -122,7 +135,7 @@ export function findMultiplySpecialCase(
   left: DecodedBinary32,
   right: DecodedBinary32,
 ): SpecialOutcome | null {
-  if (left.kind === 'nan' || right.kind === 'nan') return propagateNan()
+  if (left.kind === 'nan' || right.kind === 'nan') return propagateNan(left, right)
   const sign = left.sign === right.sign ? 0 : 1
   if (isInfinity(left) || isInfinity(right)) return multiplyWithInfinity(left, right, sign)
   if (left.kind === 'zero' || right.kind === 'zero') {

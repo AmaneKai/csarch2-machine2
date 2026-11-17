@@ -1,9 +1,8 @@
-import type { ComputedOutcome } from './arithmetic-types'
-import { exponentBias, toDyadic } from '../binary32'
-import { roundToSingle } from '../binary32'
-import { scaleByPower, toBinaryField } from '../shared'
-import { buildRoundingStep } from './rounding-step'
+import { exponentBias, roundToSingle, toDyadic } from '../binary32'
 import type { DecodedBinary32, RoundingMode, Step } from '../shared'
+import { scaleByPower, toBinaryField } from '../shared'
+import type { ComputedOutcome } from './arithmetic-types'
+import { buildRoundingStep } from './rounding-step'
 
 const significandWidth = 24
 const productWidth = significandWidth * 2
@@ -41,21 +40,57 @@ function buildExponentStep(left: DecodedBinary32, right: DecodedBinary32): Step 
   }
 }
 
+interface PartialProduct {
+  position: number
+  multiplierBit: 0 | 1
+  partial: bigint
+  runningSum: bigint
+}
+
+function buildPartialProducts(multiplicand: bigint, multiplier: bigint): PartialProduct[] {
+  let runningSum = 0n
+  return Array.from({ length: significandWidth }, (_unused, position) => {
+    const multiplierBit = (multiplier >> BigInt(position)) & 1n
+    const partial = multiplierBit === 1n ? multiplicand << BigInt(position) : 0n
+    runningSum += partial
+    return { position, multiplierBit: multiplierBit === 1n ? 1 : 0, partial, runningSum }
+  })
+}
+
 function buildMultiplyStep(left: DecodedBinary32, right: DecodedBinary32, product: bigint): Step {
   const leftBits = toBinaryField(left.significand, significandWidth)
   const rightBits = toBinaryField(right.significand, significandWidth)
   const productBits = toBinaryField(product, productWidth)
+  const partialProducts = buildPartialProducts(left.significand, right.significand)
+  const addedRows = partialProducts.filter((row) => row.multiplierBit === 1)
   return {
     id: 'multiply-significands',
     title: 'Multiply the significands',
     explanation:
-      'Multiply the two 24-bit significands (hidden bit included). The product has 48 bits and is exact.',
-    lines: [`${leftBits} x ${rightBits}`, `= ${productBits} (48 bits)`],
+      'Multiply the two 24-bit significands (hidden bit included). The product has 48 bits and is exact. It is the sum of one shifted copy of the first significand for every 1 bit of the second significand, from the least significant bit up.',
+    lines: [
+      `${leftBits} x ${rightBits}`,
+      ...addedRows.map(
+        (row) =>
+          `bit ${row.position} of the multiplier is 1: add ${toBinaryField(row.partial, productWidth)}`,
+      ),
+      `= ${productBits} (48 bits)`,
+    ],
     values: {
       aSignificandBits: leftBits,
       bSignificandBits: rightBits,
       productBits,
       productWidth,
+      partialProductCount: addedRows.length,
+    },
+    table: {
+      columns: ['multiplier bit position', 'multiplier bit', 'partial product', 'running sum'],
+      rows: partialProducts.map((row) => [
+        row.position.toString(),
+        row.multiplierBit.toString(),
+        toBinaryField(row.partial, productWidth),
+        toBinaryField(row.runningSum, productWidth),
+      ]),
     },
   }
 }

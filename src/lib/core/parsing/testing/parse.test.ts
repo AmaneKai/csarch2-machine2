@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { parseDecimal, parseHex32 } from '../parse'
 import { errorOf, unwrapResult } from '../../test-support/unwrap-result.testing'
+import { parseDecimal, parseHex32 } from '../parse'
 
 function finiteValueOf(text: string) {
   const parsed = unwrapResult(parseDecimal(text))

@@ -1,15 +1,22 @@
+import type { EncodeResult, RoundingFlags, RoundingMode, Step } from '../shared'
 import {
+  assertRoundingMode,
+  describeLargeInteger,
+  floorLogarithm,
+  type QuotientRounding,
+  roundQuotient,
+  scaleByPower,
+  toBinaryField,
+} from '../shared'
+import {
+  assertSign,
   composeBits,
   decodeBits,
   exponentBias,
   fractionBitCount,
   hiddenBit,
-  assertSign,
   maximumExponentField,
 } from './decode'
-import { describeLargeInteger, floorLogarithm, scaleByPower, toBinaryField } from '../shared'
-import { assertRoundingMode, type QuotientRounding, roundQuotient } from '../shared'
-import type { EncodeResult, RoundingFlags, RoundingMode, Step } from '../shared'
 
 const subnormalQuantumExponent = 1 - exponentBias - fractionBitCount
 const significandBitCount = fractionBitCount + 1

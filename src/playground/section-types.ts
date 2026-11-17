@@ -9,9 +9,16 @@ export interface Control {
   options?: readonly string[]
 }
 
+export interface Preset {
+  id: string
+  label: string
+  values: ControlValues
+}
+
 export interface PlaygroundSection {
   title: string
   controls: Control[]
+  presets?: Preset[]
   run: (values: ControlValues) => unknown
 }
 

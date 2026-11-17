@@ -13,7 +13,8 @@
     "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "nuke": "rm -rf dist && bun install && bun run lint && bun run format:check && bun run check && bun run build && bun run test"
+    "nuke": "rm -rf dist && bun install && bun run lint && bun run format:check && bun run check && bun run build && bun run test",
+    "testcases:md": "bun scripts/testcase-table.ts > docs/testcases.md && biome format --write docs/testcases.md"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.6",

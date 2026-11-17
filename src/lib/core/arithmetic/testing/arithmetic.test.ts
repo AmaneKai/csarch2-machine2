@@ -1,16 +1,28 @@
 import { describe, expect, it } from 'vitest'
+import { decodeBits, roundToSingle, toDyadic } from '../../binary32'
+import {
+  type RoundingMode,
+  roundingModes,
+  type Step,
+  scaleByPower,
+  toBinaryField,
+} from '../../shared'
+import {
+  createRandom,
+  hostNearestBits,
+  hostValueOfBits,
+} from '../../test-support/float32-oracle.testing'
+import { errorOf, unwrapResult } from '../../test-support/unwrap-result.testing'
 import { arithmetic } from '../arithmetic'
 import type {
+  AdditionMethod,
   ArithmeticOperation,
   ArithmeticResult,
   OperandFormat,
   OperandInput,
 } from '../arithmetic-types'
-import { decodeBits, toDyadic } from '../../binary32'
-import { roundToSingle } from '../../binary32'
-import { scaleByPower } from '../../shared'
-import { type RoundingMode, roundingModes, type Step } from '../../shared'
 import {
+  oracleNoGrsSum,
   oracleProductBits,
   oracleSumBits,
   randomBitsNear,
@@ -18,12 +30,6 @@ import {
   randomFiniteBits,
   toHexText,
 } from './arithmetic-oracle.testing'
-import {
-  createRandom,
-  hostNearestBits,
-  hostValueOfBits,
-} from '../../test-support/float32-oracle.testing'
-import { errorOf, unwrapResult } from '../../test-support/unwrap-result.testing'
 
 function operand(format: OperandFormat, text: string): OperandInput {
   return { format, text }
@@ -34,8 +40,9 @@ function calculate(
   right: [OperandFormat, string],
   operation: ArithmeticOperation,
   mode: RoundingMode = 'nearest',
+  method: AdditionMethod = 'no-grs',
 ): ArithmeticResult {
-  return unwrapResult(arithmetic(operand(...left), operand(...right), operation, mode))
+  return unwrapResult(arithmetic(operand(...left), operand(...right), operation, mode, method))
 }
 
 function hexOf(bits: number): string {
@@ -46,6 +53,16 @@ function stepById(result: ArithmeticResult, id: string): Step {
   const step = result.steps.find((candidate) => candidate.id === id)
   if (!step) throw new Error(`No step with id ${id}`)
   return step
+}
+
+function hexPairFromText(
+  left: string,
+  right: string,
+): [[OperandFormat, string], [OperandFormat, string]] {
+  return [
+    ['hex', left],
+    ['hex', right],
+  ]
 }
 
 function hexPair(
@@ -191,7 +208,16 @@ describe('Test 4 - operand conversion is reported [Positive]', () => {
 })
 
 describe('Test 5 - step order [Positive]', () => {
-  const normalAdd = ['decode', 'check-special', 'align', 'add', 'normalize', 'round', 'result']
+  const normalAdd = [
+    'decode',
+    'check-special',
+    'align',
+    'round-operand',
+    'add',
+    'normalize',
+    'round',
+    'result',
+  ]
   const normalMultiply = [
     'decode',
     'check-special',
@@ -232,7 +258,15 @@ describe('Test 5 - step order [Positive]', () => {
       '40A00000',
       'C0A00000',
       'add',
-      ['decode', 'check-special', 'align', 'add', 'special-cancellation', 'result'],
+      [
+        'decode',
+        'check-special',
+        'align',
+        'round-operand',
+        'add',
+        'special-cancellation',
+        'result',
+      ],
     ],
     [
       'Infinity x 0',
@@ -313,7 +347,13 @@ describe('Test 7 - addition step data [Positive]', () => {
   describe('Given: 1.0 + 1.5 x 2^-24', () => {
     describe('When: the exponents are aligned', () => {
       it('Then: every shifted-out bit is kept and the sum rounds up', () => {
-        const result = calculate(['hex', '3F800000'], ['hex', '33C00000'], 'add')
+        const result = calculate(
+          ['hex', '3F800000'],
+          ['hex', '33C00000'],
+          'add',
+          'nearest',
+          'exact',
+        )
         const align = stepById(result, 'align').values
         expect(align.shiftAmount).toBe(24)
         expect(align.windowBits).toBe('0'.repeat(24))
@@ -387,11 +427,52 @@ describe('Test 8 - multiplication step data [Positive]', () => {
   })
 })
 
-describe('Test 9 - rounding step data [Positive]', () => {
+describe('Test 9 - multiplication partial products [Positive]', () => {
+  describe('Given: 1.5 x 2.5', () => {
+    describe('When: the multiply step is read', () => {
+      it('Then: there are 2 partial products and the running sum ends at the product', () => {
+        const result = calculate(['decimal', '1.5'], ['decimal', '2.5'], 'mul')
+        const step = stepById(result, 'multiply-significands')
+        expect(step.table?.rows).toHaveLength(24)
+        expect(step.values.partialProductCount).toBe(2)
+        const addedRows = (step.table?.rows ?? []).filter((row) => row[1] === '1')
+        expect(addedRows.map((row) => row[0])).toEqual(['21', '23'])
+        expect(addedRows[0][2]).toBe(toBinaryField(0xc00000n << 21n, 48))
+        expect(addedRows[1][2]).toBe(toBinaryField(0xc00000n << 23n, 48))
+        expect(step.table?.rows.at(-1)?.[3]).toBe(step.values.productBits)
+      })
+    })
+  })
+  describe('Given: 300 random multiplications including subnormal operands', () => {
+    describe('When: the partial products are added up', () => {
+      it('Then: they always equal the 48-bit product', () => {
+        const random = createRandom(1357)
+        const mismatches = Array.from({ length: 300 }, () => {
+          const [left, right] = hexPair(randomFiniteBits(random), randomFiniteBits(random))
+          const step = stepById(calculate(left, right, 'mul'), 'multiply-significands')
+          const rows = step.table?.rows ?? []
+          const sum = rows.reduce((total, row) => total + BigInt(`0b${row[2]}`), 0n)
+          const lastRunningSum = BigInt(`0b${rows.at(-1)?.[3]}`)
+          const product = BigInt(`0b${step.values.productBits}`)
+          return sum === product && lastRunningSum === product ? null : `${left[1]} ${right[1]}`
+        }).filter((entry) => entry !== null)
+        expect(mismatches).toEqual([])
+      })
+    })
+  })
+})
+
+describe('Test 10 - rounding step data [Positive]', () => {
   describe('Given: 16777216 + 1, an exact tie', () => {
     describe('When: the rounding step is read', () => {
       it('Then: the neighbors, the choice and the reason are exposed', () => {
-        const result = calculate(['decimal', '16777216'], ['decimal', '1'], 'add')
+        const result = calculate(
+          ['decimal', '16777216'],
+          ['decimal', '1'],
+          'add',
+          'nearest',
+          'exact',
+        )
         expect(stepById(result, 'round').values).toMatchObject({
           lowerNeighborHex: '0x4B800000',
           upperNeighborHex: '0x4B800001',
@@ -417,8 +498,10 @@ describe('Test 9 - rounding step data [Positive]', () => {
     describe('When: the reason is read', () => {
       it('Then: directed modes say "mode" and nearest says "closer"', () => {
         const reasonFor = (mode: RoundingMode) =>
-          stepById(calculate(['hex', '3F800000'], ['hex', '33C00000'], 'add', mode), 'round').values
-            .reason
+          stepById(
+            calculate(['hex', '3F800000'], ['hex', '33C00000'], 'add', mode, 'exact'),
+            'round',
+          ).values.reason
         expect(reasonFor('nearest')).toBe('closer')
         expect(reasonFor('chop')).toBe('mode')
         expect(reasonFor('up')).toBe('mode')
@@ -428,7 +511,7 @@ describe('Test 9 - rounding step data [Positive]', () => {
   })
 })
 
-describe('Test 10 - bad input [Negative]', () => {
+describe('Test 11 - bad input [Negative]', () => {
   const badOperands: [string, OperandInput, OperandInput, RegExp][] = [
     [
       'hex with 7 digits',
@@ -474,7 +557,7 @@ describe('Test 10 - bad input [Negative]', () => {
   })
 })
 
-describe('Test 11 - random sums against the oracle [Positive]', () => {
+describe('Test 12 - random sums against the oracle [Positive]', () => {
   describe.each(roundingModes)(
     'Given: mode %s and 1500 random pairs within 28 exponent steps',
     (mode) => {
@@ -490,7 +573,7 @@ describe('Test 11 - random sums against the oracle [Positive]', () => {
                 ? randomCancellingBits(random, leftBits)
                 : randomBitsNear(random, leftBits, 28)
             const [left, right] = hexPair(leftBits, rightBits)
-            const actual = calculate(left, right, 'add', mode).bits
+            const actual = calculate(left, right, 'add', mode, 'exact').bits
             if (actual !== oracleSumBits(leftBits, rightBits, mode)) {
               mismatches.push(`${toHexText(leftBits)}+${toHexText(rightBits)}`)
             }
@@ -502,7 +585,7 @@ describe('Test 11 - random sums against the oracle [Positive]', () => {
   )
 })
 
-describe('Test 12 - random products against the oracle [Positive]', () => {
+describe('Test 13 - random products against the oracle [Positive]', () => {
   describe.each(roundingModes)('Given: mode %s and 1500 random pairs', (mode) => {
     describe('When: each pair is multiplied', () => {
       it('Then: the bits equal the oracle, including overflow, underflow and subnormals', () => {
@@ -523,7 +606,7 @@ describe('Test 12 - random products against the oracle [Positive]', () => {
   })
 })
 
-describe('Test 13 - wide exponent range, round to nearest [Positive]', () => {
+describe('Test 14 - wide exponent range, round to nearest [Positive]', () => {
   describe('Given: 3000 random finite pairs with any exponents', () => {
     describe('When: each is added and multiplied to nearest', () => {
       it('Then: the bits equal Math.fround of the double sum and product', () => {
@@ -535,7 +618,7 @@ describe('Test 13 - wide exponent range, round to nearest [Positive]', () => {
           const [left, right] = hexPair(leftBits, rightBits)
           const leftValue = hostValueOfBits(leftBits)
           const rightValue = hostValueOfBits(rightBits)
-          const sum = calculate(left, right, 'add').bits
+          const sum = calculate(left, right, 'add', 'nearest', 'exact').bits
           const product = calculate(left, right, 'mul').bits
           if (sum !== hostNearestBits(leftValue + rightValue))
             mismatches.push(`add ${leftBits} ${rightBits}`)
@@ -574,7 +657,7 @@ function distanceBetween(exactSigned: { numerator: bigint; denominator: bigint }
   }
 }
 
-describe('Test 14 - step data is consistent with the result [Positive]', () => {
+describe('Test 15 - step data is consistent with the result [Positive]', () => {
   describe.each(roundingModes)('Given: mode %s and 800 random operations of each kind', (mode) => {
     const random = createRandom(2468)
     const results: ArithmeticResult[] = Array.from({ length: 800 }, (_unused, index) => {
@@ -651,3 +734,162 @@ function nearestChoice(
   if (upperScaled < lowerScaled) return 'upper'
   return lowerBits % 2 === 0 ? 'lower' : 'upper'
 }
+
+describe('Test 16 - addition method selector [Positive]', () => {
+  describe('Given: the default call and an explicit method', () => {
+    describe('When: the result is read', () => {
+      it('Then: the default is the lecture method and the result reports the method used', () => {
+        const pair = hexPairFromText('3F800000', '3F800000')
+        expect(calculate(...pair, 'add').method).toBe('no-grs')
+        expect(calculate(...pair, 'add', 'nearest', 'exact').method).toBe('exact')
+      })
+    })
+  })
+
+  describe('Given: CD810A4D + 4D6FF2F9, where a tie is rounded away and cancellation magnifies it', () => {
+    const pair = hexPairFromText('CD810A4D', '4D6FF2F9')
+    describe('When: it is added with each method', () => {
+      it('Then: the lecture method gives 0xCB910D10 and the exact method 0xCB910D08', () => {
+        expect(calculate(...pair, 'add', 'nearest', 'no-grs').bits).toBe(0xcb910d10)
+        expect(calculate(...pair, 'add', 'nearest', 'exact').bits).toBe(0xcb910d08)
+      })
+    })
+    describe('When: the round-operand step is read', () => {
+      it('Then: it exposes the window, the shifted-out bit, the tie and the rounded bits', () => {
+        const result = calculate(...pair, 'add', 'nearest', 'no-grs')
+        expect(stepById(result, 'round-operand').values).toMatchObject({
+          shiftedOperand: 'B',
+          shiftAmount: 1,
+          windowBits: '011101111111100101111100',
+          shiftedOutBits: '1',
+          roundedBits: '011101111111100101111100',
+          remainderClass: 'half',
+          tie: true,
+          increment: false,
+          lostPrecision: true,
+        })
+      })
+    })
+    describe('When: the flags are read', () => {
+      it('Then: the lecture method reports inexact because the operand was rounded, the exact method does not', () => {
+        expect(calculate(...pair, 'add', 'nearest', 'no-grs').flags.inexact).toBe(true)
+        expect(calculate(...pair, 'add', 'nearest', 'exact').flags.inexact).toBe(false)
+      })
+    })
+  })
+
+  describe('Given: 2.0 + -1.9999999 (all ones), where rounding the shifted operand cancels everything', () => {
+    const pair = hexPairFromText('40000000', 'BFFFFFFF')
+    describe('When: it is added with each method', () => {
+      it('Then: the lecture method gives +0 with the cancellation step and the exact method gives 2^-23', () => {
+        const rounded = calculate(...pair, 'add', 'nearest', 'no-grs')
+        expect(rounded.bits).toBe(0x00000000)
+        expect(rounded.flags.inexact).toBe(true)
+        expect(rounded.steps.map((step) => step.id)).toContain('special-cancellation')
+        expect(calculate(...pair, 'add', 'nearest', 'exact').bits).toBe(0x34000000)
+      })
+    })
+  })
+
+  describe('Given: operands with the same exponent (nothing is shifted)', () => {
+    describe('When: they are added with each method', () => {
+      it('Then: both methods agree and the round-operand step says nothing was rounded', () => {
+        const pair = hexPairFromText('3FC00000', '3FA00000')
+        expect(calculate(...pair, 'add', 'nearest', 'no-grs').bits).toBe(
+          calculate(...pair, 'add', 'nearest', 'exact').bits,
+        )
+        const values = stepById(calculate(...pair, 'add'), 'round-operand').values
+        expect(values).toMatchObject({ shiftAmount: 0, lostPrecision: false })
+      })
+    })
+  })
+
+  describe('Given: multiplications', () => {
+    describe('When: the method changes', () => {
+      it('Then: the product is the same, because the method only applies to addition', () => {
+        const random = createRandom(8080)
+        const mismatches = Array.from({ length: 200 }, () => {
+          const [left, right] = hexPair(randomFiniteBits(random), randomFiniteBits(random))
+          const first = calculate(left, right, 'mul', 'nearest', 'no-grs').bits
+          const second = calculate(left, right, 'mul', 'nearest', 'exact').bits
+          return first === second ? null : `${left[1]} ${right[1]}`
+        }).filter((entry) => entry !== null)
+        expect(mismatches).toEqual([])
+      })
+    })
+  })
+
+  describe.each(roundingModes)(
+    'Given: mode %s and 1500 random pairs with any exponent gap',
+    (mode) => {
+      describe('When: each pair is added with the lecture method', () => {
+        it('Then: the bits and the inexact flag equal the independent reference', () => {
+          const random = createRandom(6006)
+          const mismatches = Array.from({ length: 1500 }, () => {
+            const leftBits = randomFiniteBits(random)
+            const rightBits =
+              random() < 0.2
+                ? randomCancellingBits(random, leftBits)
+                : randomBitsNear(random, leftBits, 40)
+            const [left, right] = hexPair(leftBits, rightBits)
+            const result = calculate(left, right, 'add', mode, 'no-grs')
+            const reference = oracleNoGrsSum(leftBits, rightBits, mode)
+            const finalInexact = reference.exactValue !== hostValueOfBits(reference.bits)
+            const expectedInexact = reference.operandInexact || finalInexact
+            const sameBits = result.bits === reference.bits
+            const sameFlag =
+              decodeBits(reference.bits).kind === 'inf' || result.flags.inexact === expectedInexact
+            return sameBits && sameFlag ? null : `${left[1]}+${right[1]}`
+          }).filter((entry) => entry !== null)
+          expect(mismatches.slice(0, 5)).toEqual([])
+        })
+      })
+    },
+  )
+
+  describe('Given: an unknown method', () => {
+    describe('When: the operation runs', () => {
+      it('Then: it throws because that is a programming error', () => {
+        const one = operand('decimal', '1')
+        expect(() => arithmetic(one, one, 'add', 'nearest', 'sideways' as 'exact')).toThrow(
+          /Unknown addition method/,
+        )
+      })
+    })
+  })
+})
+
+describe('Test 17 - signalling and quiet NaN [Positive]', () => {
+  const cases: [string, string, string, ArithmeticOperation, boolean][] = [
+    ['a signalling NaN as the first operand', '7FA00001', '3F800000', 'add', true],
+    ['a signalling NaN as the second operand', '3F800000', '7FA00001', 'add', true],
+    ['the smallest signalling NaN', '7F800001', '40000000', 'mul', true],
+    ['a negative signalling NaN', 'FFA00000', '3F800000', 'add', true],
+    ['a quiet NaN with a payload', '7FC00001', '3F800000', 'add', false],
+    ['the plain quiet NaN', '7FC00000', '40000000', 'mul', false],
+    ['a signalling NaN with a quiet NaN', '7FA00001', '7FC00000', 'add', true],
+  ]
+  describe.each(cases)('Given: %s', (_name, left, right, operation, invalid) => {
+    describe('When: the operation runs', () => {
+      it(`Then: the result is the quiet NaN and the invalid flag is ${invalid}`, () => {
+        const result = calculate(['hex', left], ['hex', right], operation)
+        expect(result.bits).toBe(0x7fc00000)
+        expect(result.flags.invalid).toBe(invalid)
+        expect(stepById(result, 'special-nan').values.invalid).toBe(invalid)
+      })
+    })
+  })
+})
+
+describe('Test 18 - grouped binary output [Positive]', () => {
+  describe('Given: 1.5 + 2.25 = 0x40700000', () => {
+    describe('When: the grouped forms are read', () => {
+      it('Then: the fields are grouped by 4 and the whole word is grouped by 4', () => {
+        const result = calculate(['decimal', '1.5'], ['decimal', '2.25'], 'add')
+        expect(result.groupedBinary).toBe('0 1000 0000 111 0000 0000 0000 0000 0000')
+        expect(result.nibbleBinary).toBe('0100 0000 0111 0000 0000 0000 0000 0000')
+        expect(stepById(result, 'result').values.groupedBinary).toBe(result.groupedBinary)
+      })
+    })
+  })
+})

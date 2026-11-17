@@ -1,13 +1,19 @@
-import { exponentBias, fractionBitCount } from '../binary32'
+import {
+  exponentBias,
+  formatGroupedBinary,
+  formatHex,
+  formatNibbleBinary,
+  formatSpacedBinary,
+  fractionBitCount,
+} from '../binary32'
+import type { EncodeResult, ExactRational, ParsedDecimal, Step } from '../shared'
 import { toBinaryField } from '../shared'
-import { formatHex, formatSpacedBinary } from '../binary32'
 import {
   expandFractionPart,
   expandIntegerPart,
   type FractionExpansion,
   type IntegerExpansion,
 } from './positional-expansion'
-import type { EncodeResult, ExactRational, ParsedDecimal, Step } from '../shared'
 
 const minimumNormalExponent = 1 - exponentBias
 const significandBitCount = fractionBitCount + 1
@@ -361,6 +367,8 @@ function buildAssembleStep(encoded: EncodeResult): Step {
   const exponentBits = toBinaryField(encoded.exponentField, 8)
   const fractionBits = toBinaryField(encoded.fraction, fractionBitCount)
   const spacedBinary = formatSpacedBinary(encoded.bits)
+  const groupedBinary = formatGroupedBinary(encoded.bits)
+  const nibbleBinary = formatNibbleBinary(encoded.bits)
   const hex = formatHex(encoded.bits)
   return {
     id: 'assemble',
@@ -371,6 +379,7 @@ function buildAssembleStep(encoded: EncodeResult): Step {
       `exponent = ${exponentBits}`,
       `fraction = ${fractionBits}`,
       `binary = ${spacedBinary}`,
+      `grouped by 4 = ${groupedBinary}`,
       `hex = ${hex}`,
     ],
     values: {
@@ -381,6 +390,8 @@ function buildAssembleStep(encoded: EncodeResult): Step {
       fractionBits,
       bits: encoded.bits,
       spacedBinary,
+      groupedBinary,
+      nibbleBinary,
       hex,
       kind: encoded.kind,
       significandBitCount,

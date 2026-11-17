@@ -1,14 +1,19 @@
-import { floorLogarithm, powerOf, scaleByPower } from '../shared'
 import { formatDyadicDecimal } from '../binary32'
 import { parseBinaryNumber, parseDecimal } from '../parsing'
-import { fail, type Result, succeed } from '../shared'
-import { type QuotientRounding, roundQuotient } from '../shared'
 import {
   type ExactRational,
+  fail,
+  floorLogarithm,
+  powerOf,
+  type QuotientRounding,
   type RemainderClass,
+  type Result,
   type RoundingMode,
   roundingModes,
+  roundQuotient,
   type Step,
+  scaleByPower,
+  succeed,
 } from '../shared'
 
 export type NumberFormat = 'decimal' | 'binary'

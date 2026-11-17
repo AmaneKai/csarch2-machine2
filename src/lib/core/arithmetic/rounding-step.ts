@@ -1,5 +1,4 @@
-import { formatHex } from '../binary32'
-import { findNeighborFloats } from '../binary32'
+import { findNeighborFloats, formatHex } from '../binary32'
 import type { EncodeResult, RoundingMode, Step } from '../shared'
 
 const minimumNormalExponent = -126

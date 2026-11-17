@@ -1,8 +1,7 @@
+import type { DecodedBinary32 } from '../shared'
+import { floorLogarithm, powerOf, roundQuotient, scaleByPower, toBinaryField } from '../shared'
 import { decodeBits, toDyadic } from './decode'
 import { roundToSingle } from './encode'
-import { floorLogarithm, powerOf, scaleByPower, toBinaryField } from '../shared'
-import { roundQuotient } from '../shared'
-import type { DecodedBinary32 } from '../shared'
 
 const maximumShortestDigits = 9
 const plainNotationMaximumPoint = 21
@@ -24,6 +23,26 @@ export function formatSpacedBinary(bits: number): string {
   const exponent = toBinaryField(decoded.exponentField, 8)
   const fraction = toBinaryField(decoded.fraction, 23)
   return `${decoded.sign} ${exponent} ${fraction}`
+}
+
+function groupFromRight(bitString: string, groupSize: number): string {
+  const groups: string[] = []
+  for (let end = bitString.length; end > 0; end -= groupSize) {
+    groups.unshift(bitString.slice(Math.max(0, end - groupSize), end))
+  }
+  return groups.join(' ')
+}
+
+export function formatGroupedBinary(bits: number): string {
+  const decoded = decodeBits(bits)
+  const exponent = groupFromRight(toBinaryField(decoded.exponentField, 8), 4)
+  const fraction = groupFromRight(toBinaryField(decoded.fraction, 23), 4)
+  return `${decoded.sign} ${exponent} ${fraction}`
+}
+
+export function formatNibbleBinary(bits: number): string {
+  decodeBits(bits)
+  return groupFromRight(bits.toString(2).padStart(32, '0'), 4)
 }
 
 export function formatHex(bits: number): string {
