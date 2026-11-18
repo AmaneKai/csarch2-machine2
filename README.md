@@ -11,6 +11,8 @@ single-precision conversion, rounding and arithmetic.
 | **Build**           | Vite                                                  |
 | **UI**              | Svelte 5 (runes for state)                            |
 | **Language**        | TypeScript, `strict` on                               |
+| **Validation**      | Zod (URL queries, localStorage, lesson contracts)     |
+| **Icons**           | `@lucide/svelte`                                      |
 | **Styling**         | Tailwind CSS v4 (`@tailwindcss/vite`)                 |
 | **Animation**       | anime.js v4                                           |
 | **Tests**           | Vitest (core logic). Playwright optional, screenshots |
@@ -18,7 +20,17 @@ single-precision conversion, rounding and arithmetic.
 | **Lint / Format**   | Biome                                                 |
 | **Hosting**         | GitHub (source) + Vercel (deploys `dist/`)            |
 
-Not used: Zod, Zustand, TanStack, SvelteKit. A static one-page app with no server does not need them.
+Not used: Zustand, TanStack, SvelteKit. A static one-page app with no server does not need them.
+
+## The Website
+
+| View       | Route                          | What it does                                                        |
+| :--------- | :----------------------------- | :------------------------------------------------------------------ |
+| Convert    | `#/convert/{lesson}/{step}`    | Decimal to binary32, special values, subnormals & limits            |
+| Rounding   | `#/rounding/{lesson}/{step}`   | Four rounding methods and ties-to-even with interactive number line |
+| Arithmetic | `#/arithmetic/{lesson}/{step}` | Addition (no guard bits) & multiplication with bit-strip boards     |
+| Reference  | `#/reference/player/{step}`    | Guided tour of the 32-bit register and controls                     |
+| Test cases | `#/cases`                      | Every example with its expected result and deep-link to its lesson  |
 
 ## Documentation Index
 

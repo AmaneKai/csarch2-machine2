@@ -1,0 +1,58 @@
+export { modeLabels } from './mode-labels'
+export {
+  addRoundMoves,
+  comparisonText,
+  decisionText,
+  type RoundInfo,
+  roundedSignificandOf,
+  roundInfoOf,
+  significandText,
+} from './round-kit'
+export { exponentStepCopy, resultStepCopy, signStepCopy, specialCopy } from './special-copy'
+export {
+  addChooseByModeMoves,
+  addCountRoundMoves,
+  addHalvingMoves,
+  addSubnormalFractionMoves,
+  buildChooseByModeStep,
+  buildOverflowExponentStep,
+  buildOverflowFractionStep,
+  buildRoundCountStep,
+  buildScaleStep,
+  buildSubnormalExponentStep,
+  buildSubnormalFractionStep,
+  buildTooBigStep,
+  buildTooSmallEvenStep,
+  buildTooSmallStep,
+  type CountRound,
+  countRoundOf,
+  largestNormalText,
+  type ModeRule,
+  overflowRule,
+  smallestNormalText,
+  type SubnormalFractionVariant,
+  underflowRule,
+} from './special-range-steps'
+export {
+  activeFieldRow,
+  buildFieldExponentStep,
+  buildFieldFractionStep,
+  buildSpecialResultStep,
+  buildSpecialSignStep,
+  buildZeroLikeExponentStep,
+  buildZeroLikeFractionStep,
+  buildZeroLikeSteps,
+  chipsOf,
+  draftOfSpecial,
+  fillFor,
+  type ZeroLikeKind,
+} from './special-steps'
+export type {
+  InputClassification,
+  InputKind,
+  PatternContext,
+  PatternLayout,
+  SpecialContext,
+  SpecialKind,
+  SubnormalScale,
+} from './special-types'

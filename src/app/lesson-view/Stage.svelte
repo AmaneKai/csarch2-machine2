@@ -1,0 +1,410 @@
+<script lang="ts">
+import {
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Play,
+  RotateCcw,
+  SlidersHorizontal,
+} from '@lucide/svelte'
+import { type Snippet, tick } from 'svelte'
+import { type ChipDefinition, groupWorkBlocks, type Move } from '../../shared/lib/lesson'
+import { captionFade } from '../../shared/lib/motion'
+import { type BlockState, Register } from '../../shared/ui/register'
+import { WorkBlocksList } from '../../shared/ui/work'
+import type { LessonMeta } from '../model'
+import CopyResultBar from './CopyResultBar.svelte'
+import ExamplesPopover from './ExamplesPopover.svelte'
+import NumberFields from './NumberFields.svelte'
+import {
+  type CopyableResult,
+  parseArithmeticQuery,
+  parseConvertQuery,
+  type StageNotice,
+} from './resolve-lesson'
+import { parseRoundingQuery } from '../../features/rounding'
+import StatChips from './StatChips.svelte'
+
+type Props = {
+  meta: LessonMeta
+  params: URLSearchParams
+  chipDefinitions: ChipDefinition[]
+  move: Move
+  moveIndex: number
+  moveCount: number
+  firstNewItem: number
+  playing: boolean
+  bits?: string
+  blocks?: BlockState[]
+  hasCustomDiagram?: boolean
+  stageDiagram?: Snippet<[Move]>
+  notice?: StageNotice | null
+  copyResult?: CopyableResult | null
+  isResultStep?: boolean
+  onupdate: (nextParams: Record<string, string>) => void
+  onreplay: () => void
+  ontoggleplay: () => void
+  onprevrow: () => void
+  onnextrow: () => void
+}
+const {
+  meta,
+  params,
+  chipDefinitions,
+  move,
+  moveIndex,
+  moveCount,
+  firstNewItem,
+  playing,
+  bits,
+  blocks,
+  hasCustomDiagram = false,
+  stageDiagram,
+  notice = null,
+  copyResult = null,
+  isResultStep = false,
+  onupdate,
+  onreplay,
+  ontoggleplay,
+  onprevrow,
+  onnextrow,
+}: Props = $props()
+
+let mobileEditOpen = $state(false)
+let workContainer: HTMLElement | undefined = $state()
+
+$effect(() => {
+  moveIndex
+  move.items.length
+  const scrollToBottom = (): void => {
+    if (workContainer) workContainer.scrollTop = workContainer.scrollHeight
+  }
+  void tick().then(() => {
+    requestAnimationFrame(scrollToBottom)
+  })
+  if (!playing) return
+  let frame = 0
+  const keepScrolling = (): void => {
+    scrollToBottom()
+    frame = requestAnimationFrame(keepScrolling)
+  }
+  frame = requestAnimationFrame(keepScrolling)
+  return () => cancelAnimationFrame(frame)
+})
+
+const workBlocks = $derived(groupWorkBlocks(move.items, firstNewItem))
+const hasTape = $derived(workBlocks.some((block) => block.type === 'tape'))
+const showRowsSection = $derived(move.items.length > 0 || moveCount > 1)
+const useStageDiagram = $derived(
+  Boolean(stageDiagram && (hasCustomDiagram || move.board || bits === undefined)),
+)
+
+const inputSummary = $derived.by(() => {
+  if (meta.kind === 'convert') {
+    const parsed = parseConvertQuery(params, meta.defaults)
+    return `${parsed.value} · ${parsed.mode}`
+  }
+  if (meta.kind === 'rounding') {
+    const parsed = parseRoundingQuery(params, meta.defaults)
+    return `${parsed.value} · ${parsed.digits} digits`
+  }
+  if (meta.kind === 'arithmetic') {
+    const parsed = parseArithmeticQuery(params, meta.defaults)
+    const symbol = meta.lesson === 'multiply' ? '×' : '+'
+    return `${parsed.a} ${symbol} ${parsed.b}`
+  }
+  return meta.shortTitle
+})
+
+const handleUpdate = (nextParams: Record<string, string>): void => {
+  mobileEditOpen = false
+  onupdate(nextParams)
+}
+</script>
+
+<section
+  class="stage-card flex-1 min-h-0 bg-card border border-line rounded-card shadow-card px-2.5 py-2 flex flex-col gap-1.5 overflow-hidden"
+  aria-label="Lesson stage"
+>
+  <div class="shrink-0 flex flex-col gap-1.5">
+    <div class="flex sm:hidden items-center justify-between gap-2">
+      {#if meta.kind !== 'reference'}
+        <div class="flex items-center gap-1.5 min-w-0 flex-1">
+          <span
+            class="px-2 py-1 rounded-control border border-line bg-bg text-xs font-mono font-bold text-ink truncate"
+          >
+            {inputSummary}
+          </span>
+          <button
+            type="button"
+            class="tool-btn shrink-0 inline-flex items-center gap-1 h-[32px] px-2.5 border border-line-strong rounded-control bg-bg text-ink text-xs font-bold cursor-pointer"
+            aria-expanded={mobileEditOpen}
+            onclick={() => (mobileEditOpen = !mobileEditOpen)}
+          >
+            <SlidersHorizontal size={12} aria-hidden="true" />
+            Edit
+          </button>
+        </div>
+      {/if}
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          class="tool-btn inline-flex items-center gap-1 h-[32px] px-2 border border-line-strong rounded-control bg-bg text-ink text-xs font-bold cursor-pointer"
+          onclick={onreplay}
+          aria-label="Replay step"
+        >
+          <RotateCcw size={12} aria-hidden="true" />
+          Replay
+        </button>
+        <button
+          type="button"
+          class="tool-btn inline-flex items-center gap-1 h-[32px] px-2 border border-line-strong rounded-control bg-bg text-ink text-xs font-bold cursor-pointer"
+          onclick={ontoggleplay}
+          aria-label={playing ? 'Pause playback' : 'Play step'}
+        >
+          {#if playing}
+            <Pause size={12} aria-hidden="true" />
+            Pause
+          {:else}
+            <Play size={12} aria-hidden="true" />
+            Play
+          {/if}
+        </button>
+      </div>
+    </div>
+
+    {#if mobileEditOpen}
+      <div class="flex sm:hidden items-center gap-2 flex-wrap pt-1 border-t border-line">
+        <NumberFields {meta} {params} onupdate={handleUpdate} />
+        <ExamplesPopover examples={meta.examples} />
+      </div>
+    {/if}
+
+    <div
+      class="hidden sm:flex items-center justify-between gap-1.5 flex-wrap min-[1280px]:flex-nowrap"
+    >
+      <div class="flex items-center gap-1.5 flex-wrap min-[1280px]:flex-nowrap min-w-0">
+        <NumberFields {meta} {params} onupdate={handleUpdate} />
+        <ExamplesPopover examples={meta.examples} />
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          class="tool-btn inline-flex items-center gap-1 h-[30px] px-2 border border-line-strong rounded-control bg-bg text-ink text-xs font-bold cursor-pointer"
+          onclick={onreplay}
+          aria-label="Replay step"
+        >
+          <RotateCcw size={12} aria-hidden="true" />
+          Replay
+        </button>
+        <button
+          type="button"
+          class="tool-btn inline-flex items-center gap-1 h-[30px] px-2 border border-line-strong rounded-control bg-bg text-ink text-xs font-bold cursor-pointer"
+          onclick={ontoggleplay}
+          aria-label={playing ? 'Pause playback' : 'Play step'}
+        >
+          {#if playing}
+            <Pause size={12} aria-hidden="true" />
+            Pause
+          {:else}
+            <Play size={12} aria-hidden="true" />
+            Play
+          {/if}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  {#if notice}
+    <p
+      class="shrink-0 m-0 px-[10px] py-[5px] rounded-control bg-warn-fill border border-line-strong text-xs text-ink flex items-center justify-between gap-2 flex-wrap"
+      role="status"
+    >
+      <span>{notice.text}</span>
+      <a class="font-bold text-primary" href={notice.href}>{notice.linkLabel}</a>
+    </p>
+  {/if}
+
+  <StatChips definitions={chipDefinitions} values={move.chips} labels={move.chipLabels} />
+
+  <div
+    class="scene-box relative flex-[1.45] min-h-[170px] border border-line rounded-control bg-bg px-3 py-2 flex gap-2 overflow-hidden"
+    class:full-diagram={useStageDiagram}
+  >
+    <div
+      class="info-card z-[2] px-[10px] py-1.5 border-[1.5px] border-card-border rounded-control flex flex-col gap-0.5"
+      aria-live="polite"
+    >
+      <span class="text-xs font-extrabold tracking-[0.06em] uppercase text-muted">
+        <span class="live-dot" aria-hidden="true"></span>
+        CURRENT ACTION
+      </span>
+      {#key move.caption}
+        <p class="m-0 text-xs leading-[1.35] text-ink" use:captionFade>{move.caption}</p>
+      {/key}
+    </div>
+
+    <div
+      class="scene-diagram relative z-[1] flex-1 min-w-0 min-h-0 w-full flex justify-center"
+      class:items-stretch={useStageDiagram}
+      class:items-center={!useStageDiagram}
+    >
+      {#if useStageDiagram && stageDiagram}
+        {@render stageDiagram(move)}
+      {:else if bits !== undefined}
+        <Register {bits} placed={move.placed} {blocks} />
+      {/if}
+    </div>
+  </div>
+
+  {#if isResultStep && copyResult}
+    <CopyResultBar {copyResult} />
+  {/if}
+
+  {#if showRowsSection}
+    <div
+      class="work-panel flex-[0_1_auto] min-h-0 max-h-[168px] flex flex-col gap-1 border-t border-line pt-1"
+      data-testid="work-area"
+    >
+      {#if moveCount > 1}
+        <div class="shrink-0 flex items-center justify-between text-xs">
+          <span class="font-bold text-muted">{hasTape ? 'Work tape' : 'Step detail'}</span>
+          <div class="flex items-center gap-[6px]">
+            <button
+              type="button"
+              class="w-[26px] h-[24px] border border-line-strong rounded-[4px] bg-bg text-ink cursor-pointer grid place-items-center disabled:opacity-40 disabled:cursor-not-allowed"
+              disabled={moveIndex === 0}
+              onclick={onprevrow}
+              aria-label="Previous row"
+            >
+              <ChevronLeft size={14} aria-hidden="true" />
+            </button>
+            <span class="text-ink-2 font-bold">row {moveIndex + 1} of {moveCount}</span>
+            <button
+              type="button"
+              class="w-[26px] h-[24px] border border-line-strong rounded-[4px] bg-bg text-ink cursor-pointer grid place-items-center disabled:opacity-40 disabled:cursor-not-allowed"
+              disabled={moveIndex >= moveCount - 1}
+              onclick={onnextrow}
+              aria-label="Next row"
+            >
+              <ChevronRight size={14} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      {/if}
+
+      <section
+        class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1"
+        aria-label="Work details"
+        bind:this={workContainer}
+      >
+        <WorkBlocksList blocks={workBlocks} {firstNewItem} />
+      </section>
+    </div>
+  {/if}
+</section>
+
+<style>
+.tool-btn {
+  transition:
+    transform 120ms ease,
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+.tool-btn:hover {
+  border-color: var(--color-action-border);
+  transform: translateY(-1px);
+}
+.tool-btn:active {
+  transform: translateY(1px);
+}
+.live-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-ok-ink);
+  margin-right: 4px;
+  vertical-align: middle;
+  animation: live-pulse 2s ease-in-out infinite;
+}
+@keyframes live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-dot {
+    animation: none;
+  }
+}
+.scene-box {
+  flex-direction: row;
+  align-items: center;
+}
+.info-card {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 230px;
+  background: color-mix(in srgb, var(--color-card) 94%, transparent);
+  box-shadow: 1.5px 2px 0 var(--color-shadow-ink);
+}
+.scene-diagram {
+  height: 100%;
+}
+.scene-box.full-diagram {
+  flex-direction: column;
+  align-items: stretch;
+}
+.scene-box.full-diagram .info-card {
+  position: relative;
+  top: auto;
+  right: auto;
+  width: auto;
+  flex: none;
+}
+.scene-box.full-diagram .scene-diagram {
+  height: auto;
+  min-height: 0;
+}
+@media (max-height: 760px) and (min-width: 1024px) {
+  .work-panel {
+    max-height: 128px;
+  }
+}
+@media (max-width: 1200px) {
+  .scene-box {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .info-card {
+    position: relative;
+    top: auto;
+    right: auto;
+    width: auto;
+    flex: none;
+  }
+  .scene-diagram {
+    height: auto;
+  }
+}
+@media (max-width: 1023px) {
+  .stage-card {
+    flex: none;
+    overflow: visible;
+  }
+  .scene-box {
+    overflow: visible;
+  }
+  .work-panel {
+    max-height: 260px;
+  }
+}
+</style>

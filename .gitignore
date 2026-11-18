@@ -41,3 +41,7 @@ dist-ssr
 
 # vercel
 .vercel
+
+test-results/
+playwright-report/
+.shots/

@@ -1,7 +1,9 @@
+import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { defineConfig } from 'vitest/config'
 
-// Vitest covers the core logic (src/entities and feature models). No DOM needed.
 export default defineConfig({
+  plugins: [svelte()],
+  resolve: { conditions: ['browser'] },
   test: {
     globals: true,
     passWithNoTests: true,

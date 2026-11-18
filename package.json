@@ -14,10 +14,14 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "nuke": "rm -rf dist && bun install && bun run lint && bun run format:check && bun run check && bun run build && bun run test",
-    "testcases:md": "bun scripts/testcase-table.ts > docs/testcases.md && biome format --write docs/testcases.md"
+    "contrast": "bun scripts/contrast.ts",
+    "size": "bun scripts/build-size.ts",
+    "testcases:md": "bun scripts/testcase-table.ts > docs/testcases.md && biome format --write docs/testcases.md",
+    "e2e": "playwright test"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.6",
+    "@playwright/test": "^1.65.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@tailwindcss/vite": "^4.3.5",
     "@tsconfig/svelte": "^5.0.8",
@@ -34,6 +38,8 @@
     "bun": ">=1.1.0"
   },
   "dependencies": {
-    "animejs": "^4.5.0"
+    "@lucide/svelte": "^1.75.0",
+    "animejs": "^4.5.0",
+    "zod": "^4.6.7"
   }
 }
