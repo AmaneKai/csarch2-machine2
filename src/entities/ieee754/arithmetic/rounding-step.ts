@@ -1,7 +1,24 @@
 import { findNeighborFloats, formatHex } from '../binary32'
 import type { EncodeResult, RoundingMode, Step } from '../shared'
+import { toBinaryField } from '../shared'
 
 const minimumNormalExponent = -126
+const significandWidth = 24
+
+/**
+ * Applies the rounding decision to the kept digits so a lesson can show the digits after rounding.
+ * When every kept digit is 1 and the result is rounded up, the increment carries out of the top
+ * digit. The digits then become 1000...0 and the exponent goes up by 1 (the point moves).
+ */
+function applyIncrement(keptBits: string, incremented: boolean) {
+  const kept = BigInt(`0b${keptBits}`)
+  const chosen = incremented ? kept + 1n : kept
+  const carriedOut = chosen === 1n << BigInt(significandWidth)
+  const roundedBits = carriedOut
+    ? `1${'0'.repeat(significandWidth - 1)}`
+    : toBinaryField(chosen, significandWidth)
+  return { roundedBits, carriedOut }
+}
 
 export type RoundingOutcome = 'round' | 'overflow' | 'underflow' | 'subnormal-result'
 export type ChosenNeighbor = 'exact' | 'lower' | 'upper'
@@ -60,6 +77,7 @@ export function buildRoundingStep(
       ? 'lower'
       : 'upper'
   const reason = chooseReason(neighbors.exact, mode, encoded)
+  const applied = applyIncrement(encoded.keptBits, encoded.incremented)
   const droppedText = `0.${encoded.droppedBits}${encoded.droppedBitsTruncated ? '...' : ''}`
 
   return {
@@ -88,6 +106,10 @@ export function buildRoundingStep(
       upperNeighborHex: formatHex(neighbors.upperBits),
       chosenNeighbor: chosen,
       reason,
+      roundedBits: applied.roundedBits,
+      carriedOut: applied.carriedOut,
+      exponentBeforeRound: encoded.unbiasedExponent,
+      exponentAfterRound: encoded.unbiasedExponent + (applied.carriedOut ? 1 : 0),
       resultBits: encoded.bits,
       resultHex: formatHex(encoded.bits),
       overflow: encoded.flags.overflow,

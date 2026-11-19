@@ -55,6 +55,14 @@ export const roundingCopy = {
     ],
     why: 'Always rounding the same way would drift the answer. Ties to even evens out the errors.',
   },
+  nearMiss: {
+    title: 'A near miss is not a tie',
+    paragraphs: [
+      'Ties to even only applies when the dropped part is exactly half.',
+      'Nudge the value a hair past half, and the nearer neighbor wins instead.',
+    ],
+    why: 'Even does not always win. Being closer to a neighbor always beats being even.',
+  },
   nothing: {
     title: 'Nothing to round',
     paragraphs: [

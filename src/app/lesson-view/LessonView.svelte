@@ -1,8 +1,19 @@
 <script lang="ts">
 import { onDestroy, untrack } from 'svelte'
 import { BitStrips } from '../../features/arithmetic'
-import { ConvertDiagram } from '../../features/conversion'
-import { NumberLine } from '../../features/rounding'
+import {
+  buildDecimalScene,
+  buildPatternData,
+  ConvertSceneHost,
+  parseConvertQuery,
+} from '../../features/conversion'
+import {
+  buildRoundingData,
+  NumberLine,
+  parseRoundingQuery,
+  type RoundingFocus,
+  RoundingSceneHost,
+} from '../../features/rounding'
 import { computeStepChanges, createStepPlayer } from '../../shared/lib/lesson'
 import { cancelAllTweens } from '../../shared/lib/motion'
 import { createSceneEngine } from '../../shared/ui/register'
@@ -34,6 +45,7 @@ let stepAdvanceTimer: ReturnType<typeof setTimeout> | undefined
 let singleMovePlaying = $state(false)
 let lastLessonKey = ''
 let stepAnnouncement = $state('')
+let replayCount = $state(0)
 let lastAnnouncedKey = ''
 
 const clearStepAdvance = (): void => {
@@ -143,15 +155,34 @@ const goToStep = (index: number): void => {
   )
 }
 
+/** New inputs always start the lesson over: step 1, first move, playing from a clean scene. */
 const updateInputs = (nextParams: Record<string, string>): void => {
-  const targetStep = player ? player.stepIndex + 1 : step
-  window.location.hash = shellLessonHref(meta.folder, meta.lesson, targetStep, nextParams)
+  clearStepAdvance()
+  const href = shellLessonHref(meta.folder, meta.lesson, 1, nextParams)
+  // Forget the current lesson so the effect builds a fresh player even when only the step changes.
+  lastLessonKey = ''
+  replayCount += 1
+  if (window.location.hash === href) {
+    // Same number and same step: the hash does not change, so restart by hand.
+    if (!resolved.ok) return
+    player?.destroy()
+    engine?.destroy()
+    const nextPlayer = createStepPlayer(resolved.lesson, 0)
+    player = nextPlayer
+    playerLessonId = meta.id
+    engine = resolved.bits !== undefined ? createSceneEngine(nextPlayer.move.placed) : null
+    lastLessonKey = `${meta.id}|${params.toString()}`
+    nextPlayer.startAutoPlay()
+    return
+  }
+  window.location.hash = href
 }
 
 const replay = (): void => {
   if (!player) return
   clearStepAdvance()
   player.replayStep()
+  replayCount += 1
   engine?.replay(player.placedBeforeStep, player.move.placed)
 }
 
@@ -231,11 +262,22 @@ const handleKey = (event: KeyboardEvent): void => {
   event.preventDefault()
 }
 
-const isConvertStepDiagram = $derived(
-  meta.kind === 'convert' &&
-    player !== null &&
-    (player.step.name === 'To binary' || player.step.name === 'Normalize'),
-)
+const roundingFocus = $derived<RoundingFocus>(meta.lesson === 'ties' ? 'ties' : 'methods')
+const roundingData = $derived.by(() => {
+  if (meta.kind !== 'rounding') return null
+  const query = parseRoundingQuery(params, meta.defaults)
+  return buildRoundingData(query.value, query.digits)
+})
+// The decimal lesson and the special-value lessons all draw their stage with the same stations.
+const stationScene = $derived.by(() => {
+  if (meta.kind !== 'convert') return null
+  const query = parseConvertQuery(params, meta.defaults)
+  if (meta.lesson === 'decimal') {
+    return buildDecimalScene(query.value, query.mode)
+  }
+  return buildPatternData(query.value, query.mode)
+})
+const convertData = $derived(stationScene?.data ?? null)
 </script>
 
 <svelte:window onkeydown={handleKey} />
@@ -270,7 +312,8 @@ const isConvertStepDiagram = $derived(
           : `Next lesson: ${nextLesson.shortTitle}`}
       {@const activeStep = player.step}
       {@const activeMoveIndex = player.moveIndex}
-
+      {@const activeStepIndex = player.stepIndex}
+      {@const current = player}
       <Stage
         {meta}
         {params}
@@ -284,7 +327,9 @@ const isConvertStepDiagram = $derived(
         playing={player.playing || singleMovePlaying}
         bits={resolved.bits}
         blocks={engine?.blocks}
-        hasCustomDiagram={isConvertStepDiagram ||
+        fillScene={Boolean(convertData) || Boolean(roundingData)}
+        hasCustomDiagram={Boolean(convertData) ||
+          Boolean(roundingData) ||
           Boolean(resolved.roundingLesson) ||
           Boolean(player.move.board)}
         notice={resolved.notice}
@@ -297,8 +342,20 @@ const isConvertStepDiagram = $derived(
         onnextrow={() => player?.nextMove()}
       >
         {#snippet stageDiagram(currentMove)}
-          {#if isConvertStepDiagram}
-            <ConvertDiagram step={activeStep} move={currentMove} moveIndex={activeMoveIndex} />
+          {#if roundingData}
+            <RoundingSceneHost
+              data={roundingData}
+              focus={roundingFocus}
+              stepIndex={activeStepIndex}
+              {replayCount}
+            />
+          {:else if convertData}
+            <ConvertSceneHost
+              data={convertData}
+              plan={stationScene?.plan}
+              stepIndex={activeStepIndex}
+              {replayCount}
+            />
           {:else if currentMove.board}
             <BitStrips board={currentMove.board} />
           {:else if resolved.roundingLesson && currentMove.line}

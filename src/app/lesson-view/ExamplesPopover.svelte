@@ -7,8 +7,9 @@ import { type ExamplePreset, shellLessonHref } from '../model'
 
 type Props = {
   examples: readonly ExamplePreset[]
+  onpick?: (example: ExamplePreset) => void
 }
-const { examples }: Props = $props()
+const { examples, onpick }: Props = $props()
 
 let open = $state(false)
 </script>
@@ -53,7 +54,10 @@ let open = $state(false)
               <a
                 class="flex flex-col px-2 py-[6px] rounded-control no-underline text-ink hover:bg-primary-soft"
                 href={shellLessonHref(example.folder, example.lesson, 1, example.params)}
-                onclick={() => (open = false)}
+                onclick={() => {
+                  open = false
+                  onpick?.(example)
+                }}
               >
                 <span class="text-xs font-bold">{example.label}</span>
                 <span class="text-xs text-muted">{example.description}</span>

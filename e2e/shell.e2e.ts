@@ -29,12 +29,25 @@ test('Right-arrow guard: pressing ArrowRight steps through the lesson without le
   await expect(page.locator('h1')).toHaveText('Decimal to binary32')
 })
 
-test('updating the number keeps the user on the same lesson and step', async ({ page }) => {
+test('updating the number restarts the lesson cleanly at step 1', async ({ page }) => {
   await page.goto('/#/convert/decimal/2?value=12.375&mode=nearest')
   const numberInput = page.locator('.stage-card input[type="text"]').first()
   await numberInput.fill('0.1')
   await page.getByRole('button', { name: 'Update' }).click()
-  await expect(page).toHaveURL(/#\/convert\/decimal\/2\?value=0\.1/)
+  await expect(page).toHaveURL(/#\/convert\/decimal\/1\?value=0\.1/)
+
+  // Pressing Enter from a later step also restarts fresh at step 1.
+  await page.goto('/#/convert/decimal/3?value=0.1&mode=nearest')
+  await numberInput.fill('67.67')
+  await numberInput.press('Enter')
+  await expect(page).toHaveURL(/#\/convert\/decimal\/1\?value=67\.67/)
+
+  // Rounding and Arithmetic also restart cleanly on Enter/Update.
+  await page.goto('/#/rounding/ties/4?value=2.5&digits=1')
+  const roundInput = page.locator('.stage-card input[type="text"]').first()
+  await roundInput.fill('3.5')
+  await roundInput.press('Enter')
+  await expect(page).toHaveURL(/#\/rounding\/ties\/1\?value=3\.5&digits=1/)
 })
 
 test('1280x720 fits on one screen with no page scroll', async ({ page }) => {

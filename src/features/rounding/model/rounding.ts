@@ -8,6 +8,7 @@ import {
   buildCompareStep,
   buildDirectionStep,
   buildMiddleStep,
+  buildNearMissStep,
   buildNearestStep,
   buildNeighborsStep,
   buildNothingStep,
@@ -40,12 +41,13 @@ const draftsOf = (context: RoundingContext, focus: RoundingFocus): StepDraft[] =
       : [buildBinaryStep(context), buildNothingStep(context), buildCompareStep(context)]
   }
   if (focus === 'ties') {
-    return [
+    const base = [
       buildBinaryStep(context),
       buildNeighborsStep(context),
       buildMiddleStep(context),
       buildNearestStep(context),
     ]
+    return context.relation === 'half' ? [...base, buildNearMissStep(context)] : base
   }
   return [
     buildBinaryStep(context),

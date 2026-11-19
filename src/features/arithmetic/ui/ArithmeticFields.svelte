@@ -17,7 +17,7 @@ const labelClass = 'inline-flex items-center gap-1 text-xs text-muted'
 <label class={labelClass}>
   <span class="font-bold">A</span>
   <input
-    class="{baseControl} w-[56px] min-w-[50px]"
+    class="{baseControl} w-[76px] min-w-[60px]"
     type="text"
     bind:value={operandA}
     onblur={() => (operandA = normalizeFloatText(operandA))}
@@ -28,7 +28,7 @@ const labelClass = 'inline-flex items-center gap-1 text-xs text-muted'
 <label class={labelClass}>
   <span class="font-bold">B</span>
   <input
-    class="{baseControl} w-[56px] min-w-[50px]"
+    class="{baseControl} w-[76px] min-w-[60px]"
     type="text"
     bind:value={operandB}
     onblur={() => (operandB = normalizeFloatText(operandB))}
@@ -38,7 +38,10 @@ const labelClass = 'inline-flex items-center gap-1 text-xs text-muted'
 </label>
 <label class={labelClass}>
   <span class="font-bold">Mode</span>
-  <select class="{baseControl} w-[116px] min-w-[92px]" bind:value={mode}>
+  <select
+    class="{baseControl} [field-sizing:content] min-w-[116px] max-w-[200px]"
+    bind:value={mode}
+  >
     {#each arithmeticModeOptions as option (option.value)}
       <option value={option.value}>{option.label}</option>
     {/each}

@@ -26,8 +26,9 @@ export const stepCategoryOf = (stepName: string): StepCategory => {
 }
 
 export const computeStepChanges = (lesson: Lesson, stepIndex: number): StepChange[] => {
+  // The page can briefly pair a new lesson with the step number of the old one while it switches.
   const step = lesson.steps[stepIndex]
-  const currentMove = step.moves.at(-1)
+  const currentMove = step?.moves.at(-1)
   if (!currentMove) return []
 
   const previousMove = stepIndex > 0 ? lesson.steps[stepIndex - 1].moves.at(-1) : undefined

@@ -306,6 +306,33 @@ export const buildNearestStep = (context: RoundingContext): StepDraft => {
   return draftOf('Nearest', roundingCopy.nearest, context, log.moves)
 }
 
+export const buildNearMissStep = (context: RoundingContext): StepDraft => {
+  const log = createLog(context)
+  const nearest = context.results.nearest
+  const even = nearest.neighbor
+  const odd = even === 'L' ? 'R' : 'L'
+  const dropped = relationOf(context)
+  log.add(
+    `Nudge the value a hair past half, toward ${odd}.`,
+    [
+      row('The dropped part is now just past half.'),
+      row(`${odd} is closer now, even though its last bit is 1.`),
+    ],
+    { line: lineAt('nearest', null), dropped },
+  )
+  log.add(
+    `No longer a tie. The nearer neighbor wins: ${odd}.`,
+    [
+      row(`${odd} wins because it is closer.`, { result: true }),
+      row(`The real input ${context.input} was exact half, so it still rounds to ${even}.`, {
+        muted: true,
+      }),
+    ],
+    { line: lineAt('nearest', odd), dropped, result: nearest.hex },
+  )
+  return draftOf('Near miss', roundingCopy.nearMiss, context, log.moves)
+}
+
 export const buildNothingStep = (context: RoundingContext): StepDraft => {
   const log = createLog(context)
   const nearest = context.results.nearest

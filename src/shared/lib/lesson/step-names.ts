@@ -15,6 +15,7 @@ export const allowedStepNames: readonly string[] = [
   'Round up',
   'Round down',
   'Nearest',
+  'Near miss',
   'Compare',
   'Exact',
   'Too big',

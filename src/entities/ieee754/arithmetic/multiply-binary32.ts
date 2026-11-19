@@ -100,6 +100,7 @@ function buildNormalizeStep(
   sign: 0 | 1,
   weightExponent: number,
   exponent: number,
+  exponentBefore: number,
 ): Step {
   const exactIntegerBits = product.toString(2)
   const normalizeShift = productLeadingPosition + 1 - exactIntegerBits.length
@@ -121,6 +122,9 @@ function buildNormalizeStep(
       exactWeightExponent: weightExponent,
       normalizeShift,
       unbiasedExponent: exponent,
+      shiftDirection: normalizeShift === 0 ? 'none' : normalizeShift < 0 ? 'right' : 'left',
+      exponentBefore,
+      exponentAfter: exponent,
     },
   }
 }
@@ -146,7 +150,13 @@ export function multiplyFinite(
       buildSignStep(left, right, sign),
       buildExponentStep(left, right),
       buildMultiplyStep(left, right, product),
-      buildNormalizeStep(product, sign, weightExponent, exponent),
+      buildNormalizeStep(
+        product,
+        sign,
+        weightExponent,
+        exponent,
+        left.unbiasedExponent + right.unbiasedExponent,
+      ),
       buildRoundingStep(sign, exact.numerator, exact.denominator, mode, encoded),
     ],
   }

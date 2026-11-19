@@ -59,6 +59,25 @@ function combine(alignment: Alignment): Combination {
   return { sum: lowAligned - highAligned, negative: low.negative, subtracting: true }
 }
 
+/**
+ * Column-by-column carry (addition) or borrow (subtraction) of the two aligned values.
+ * Index 0 is the leftmost column, the same order as the sum bits. A '1' at index k means column k
+ * passes a carry or borrow to column k - 1. A lesson can pop these above their columns.
+ */
+function columnCarries(high: bigint, low: bigint, width: number, subtracting: boolean): string {
+  const columns = width + 1
+  const carries: string[] = Array.from({ length: columns }, () => '0')
+  let pending = 0n
+  for (let position = 0; position < columns; position += 1) {
+    const highBit = (high >> BigInt(position)) & 1n
+    const lowBit = (low >> BigInt(position)) & 1n
+    const total = subtracting ? highBit - lowBit - pending : highBit + lowBit + pending
+    pending = subtracting ? (total < 0n ? 1n : 0n) : total >> 1n
+    carries[columns - 1 - position] = pending === 1n ? '1' : '0'
+  }
+  return carries.join('')
+}
+
 function buildAlignStep(alignment: Alignment, method: AdditionMethod): Step {
   const { high, low, shift, width, highAligned, lowAligned } = alignment
   const lowBits = toBinaryField(lowAligned, width)
@@ -90,6 +109,17 @@ function buildAlignStep(alignment: Alignment, method: AdditionMethod): Step {
       alignedWidth: width,
       gridExponent: low.exponent,
       method,
+      aSignificandBits: toBinaryField(
+        high.label === 'A' ? high.significand : low.significand,
+        significandWidth,
+      ),
+      bSignificandBits: toBinaryField(
+        high.label === 'B' ? high.significand : low.significand,
+        significandWidth,
+      ),
+      aUnbiasedExponent: (high.label === 'A' ? high : low).exponent + significandWidth - 1,
+      bUnbiasedExponent: (high.label === 'B' ? high : low).exponent + significandWidth - 1,
+      commonExponent: high.exponent + significandWidth - 1,
     },
   }
 }
@@ -97,6 +127,11 @@ function buildAlignStep(alignment: Alignment, method: AdditionMethod): Step {
 function buildAddStep(alignment: Alignment, combination: Combination): Step {
   const { width, high, low, highAligned, lowAligned } = alignment
   const sumBits = toBinaryField(combination.sum, width + 1)
+  // When subtracting, the larger magnitude is always the minuend, even if it is the shifted operand.
+  const lowIsLarger = combination.subtracting && lowAligned > highAligned
+  const minuend = lowIsLarger ? lowAligned : highAligned
+  const subtrahend = lowIsLarger ? highAligned : lowAligned
+  const minuendLabel = lowIsLarger ? low.label : high.label
   const operation = combination.subtracting ? 'subtract' : 'add'
   const signNote = combination.subtracting
     ? 'different signs: the smaller magnitude is subtracted from the larger, and the result takes the sign of the larger magnitude'
@@ -116,6 +151,8 @@ function buildAddStep(alignment: Alignment, combination: Combination): Step {
       resultSign: combination.negative ? 1 : 0,
       sumBits,
       carryOut: combination.sum >= 1n << BigInt(width),
+      carries: columnCarries(minuend, subtrahend, width, combination.subtracting),
+      minuendLabel: minuendLabel,
     },
   }
 }
@@ -168,6 +205,9 @@ function buildNormalizeStep(
       exactWeightExponent: alignment.gridExponent,
       normalizeShift,
       unbiasedExponent: exponent,
+      shiftDirection: normalizeShift === 0 ? 'none' : direction,
+      exponentBefore: alignment.high.exponent + significandWidth - 1,
+      exponentAfter: exponent,
     },
   }
 }

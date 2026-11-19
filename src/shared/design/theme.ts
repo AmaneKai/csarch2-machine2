@@ -8,9 +8,10 @@ const isChoice = (value: unknown): value is ThemeChoice =>
 export const readTheme = (): ThemeChoice => {
   try {
     const stored = localStorage.getItem(storageKey)
-    return isChoice(stored) ? stored : 'system'
+    // First visit: light. The choice a person makes later is stored and wins.
+    return isChoice(stored) ? stored : 'light'
   } catch {
-    return 'system'
+    return 'light'
   }
 }
 

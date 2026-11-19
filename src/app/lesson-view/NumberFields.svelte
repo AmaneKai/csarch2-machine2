@@ -35,8 +35,25 @@ $effect.pre(() => {
   }
 })
 
+// Picking a new mode or digit count applies it at once; typing a number still waits for Enter.
+const applyChoice = (event: Event): void => {
+  const target = event.target
+  if (!(target instanceof HTMLSelectElement) || meta.id === 'convert/special') return
+  target.form?.requestSubmit()
+}
+// Focusing a number selects it, so typing replaces the old value instead of appending to it.
+const selectOnFocus = (event: FocusEvent): void => {
+  const target = event.target
+  if (target instanceof HTMLInputElement && target.type === 'text') target.select()
+}
+
+const blurActive = (): void => {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+}
+
 const submit = (event: SubmitEvent): void => {
   event.preventDefault()
+  blurActive()
   if (meta.id === 'convert/special') {
     onupdate({ value: draftValue.trim(), mode: draftMode })
   } else if (meta.kind === 'convert') {
@@ -54,13 +71,21 @@ const submit = (event: SubmitEvent): void => {
 </script>
 
 {#if meta.kind !== 'reference'}
-  <form class="flex items-center gap-1.5 flex-wrap min-[1280px]:flex-nowrap" onsubmit={submit}>
+  <form
+    class="flex items-center gap-1.5 flex-wrap"
+    onsubmit={submit}
+    onchange={applyChoice}
+    onfocusin={selectOnFocus}
+  >
     {#if meta.kind === 'convert'}
       <ConversionFields
         isSpecialLesson={meta.id === 'convert/special'}
         bind:value={draftValue}
         bind:mode={draftMode}
-        onSpecialChange={(value, mode) => onupdate({ value, mode })}
+        onSpecialChange={(value, mode) => {
+          blurActive()
+          onupdate({ value, mode })
+        }}
       />
     {:else if meta.kind === 'rounding'}
       <RoundingFields bind:value={draftValue} bind:digits={draftDigits} />

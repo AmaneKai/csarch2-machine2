@@ -27,6 +27,7 @@ const labelClass = 'inline-flex items-center gap-[5px] text-xs text-muted'
   <input
     class="{baseControl} w-[48px] min-w-[44px]"
     type="text"
+    inputmode="numeric"
     bind:value={digits}
     autocomplete="off"
     spellcheck="false"

@@ -2,6 +2,7 @@
 import {
   ChevronLeft,
   ChevronRight,
+  FileText,
   Pause,
   Play,
   RotateCcw,
@@ -23,6 +24,7 @@ import {
   type StageNotice,
 } from './resolve-lesson'
 import { parseRoundingQuery } from '../../features/rounding'
+import SpeedSlider from './SpeedSlider.svelte'
 import StatChips from './StatChips.svelte'
 
 type Props = {
@@ -38,6 +40,7 @@ type Props = {
   blocks?: BlockState[]
   hasCustomDiagram?: boolean
   stageDiagram?: Snippet<[Move]>
+  fillScene?: boolean
   notice?: StageNotice | null
   copyResult?: CopyableResult | null
   isResultStep?: boolean
@@ -60,6 +63,7 @@ const {
   blocks,
   hasCustomDiagram = false,
   stageDiagram,
+  fillScene = false,
   notice = null,
   copyResult = null,
   isResultStep = false,
@@ -71,6 +75,7 @@ const {
 }: Props = $props()
 
 let mobileEditOpen = $state(false)
+let workOpen = $state(false)
 let workContainer: HTMLElement | undefined = $state()
 
 $effect(() => {
@@ -94,7 +99,10 @@ $effect(() => {
 
 const workBlocks = $derived(groupWorkBlocks(move.items, firstNewItem))
 const hasTape = $derived(workBlocks.some((block) => block.type === 'tape'))
-const showRowsSection = $derived(move.items.length > 0 || moveCount > 1)
+// With a self-explaining scene the rows are optional: they stay one click away.
+const showRowsSection = $derived(
+  (move.items.length > 0 || moveCount > 1) && (!fillScene || workOpen),
+)
 const useStageDiagram = $derived(
   Boolean(stageDiagram && (hasCustomDiagram || move.board || bits === undefined)),
 )
@@ -123,6 +131,7 @@ const handleUpdate = (nextParams: Record<string, string>): void => {
 </script>
 
 <section
+  class:has-fill-scene={fillScene}
   class="stage-card flex-1 min-h-0 bg-card border border-line rounded-card shadow-card px-2.5 py-2 flex flex-col gap-1.5 overflow-hidden"
   aria-label="Lesson stage"
 >
@@ -147,6 +156,18 @@ const handleUpdate = (nextParams: Record<string, string>): void => {
         </div>
       {/if}
       <div class="flex items-center gap-1.5 shrink-0">
+        {#if fillScene}
+          <button
+            type="button"
+            class="tool-btn inline-flex items-center gap-1 h-[30px] px-2 border border-line-strong rounded-control bg-bg text-ink text-xs font-bold cursor-pointer"
+            aria-expanded={workOpen}
+            data-testid="work-toggle"
+            onclick={() => (workOpen = !workOpen)}
+          >
+            <FileText size={12} aria-hidden="true" />
+            {workOpen ? 'Hide work' : 'Work'}
+          </button>
+        {/if}
         <button
           type="button"
           class="tool-btn inline-flex items-center gap-1 h-[32px] px-2 border border-line-strong rounded-control bg-bg text-ink text-xs font-bold cursor-pointer"
@@ -173,21 +194,54 @@ const handleUpdate = (nextParams: Record<string, string>): void => {
       </div>
     </div>
 
-    {#if mobileEditOpen}
-      <div class="flex sm:hidden items-center gap-2 flex-wrap pt-1 border-t border-line">
-        <NumberFields {meta} {params} onupdate={handleUpdate} />
-        <ExamplesPopover examples={meta.examples} />
+    {#if fillScene}
+      <div class="flex sm:hidden justify-end">
+        <SpeedSlider />
       </div>
     {/if}
 
-    <div
-      class="hidden sm:flex items-center justify-between gap-1.5 flex-wrap min-[1280px]:flex-nowrap"
-    >
-      <div class="flex items-center gap-1.5 flex-wrap min-[1280px]:flex-nowrap min-w-0">
+    {#if mobileEditOpen}
+      <div class="flex sm:hidden items-center gap-2 flex-wrap pt-1 border-t border-line">
         <NumberFields {meta} {params} onupdate={handleUpdate} />
-        <ExamplesPopover examples={meta.examples} />
+        <ExamplesPopover
+          examples={meta.examples}
+          onpick={(example) => {
+            if (example.folder === meta.folder && example.lesson === meta.lesson) {
+              handleUpdate(example.params)
+            }
+          }}
+        />
+      </div>
+    {/if}
+
+    <div class="hidden sm:flex items-center justify-between gap-1.5 flex-wrap">
+      <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+        <NumberFields {meta} {params} onupdate={handleUpdate} />
+        <ExamplesPopover
+          examples={meta.examples}
+          onpick={(example) => {
+            if (example.folder === meta.folder && example.lesson === meta.lesson) {
+              handleUpdate(example.params)
+            }
+          }}
+        />
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
+        {#if fillScene}
+          <button
+            type="button"
+            class="tool-btn inline-flex items-center gap-1 h-[30px] px-2 border border-line-strong rounded-control bg-bg text-ink text-xs font-bold cursor-pointer"
+            aria-expanded={workOpen}
+            data-testid="work-toggle"
+            onclick={() => (workOpen = !workOpen)}
+          >
+            <FileText size={12} aria-hidden="true" />
+            {workOpen ? 'Hide work' : 'Work'}
+          </button>
+        {/if}
+        {#if fillScene}
+          <SpeedSlider />
+        {/if}
         <button
           type="button"
           class="tool-btn inline-flex items-center gap-1 h-[30px] px-2 border border-line-strong rounded-control bg-bg text-ink text-xs font-bold cursor-pointer"
@@ -229,7 +283,8 @@ const handleUpdate = (nextParams: Record<string, string>): void => {
 
   <div
     class="scene-box relative flex-[1.45] min-h-[170px] border border-line rounded-control bg-bg px-3 py-2 flex gap-2 overflow-hidden"
-    class:full-diagram={useStageDiagram}
+    class:full-diagram={useStageDiagram && !fillScene}
+    class:fill-scene={fillScene}
   >
     <div
       class="info-card z-[2] px-[10px] py-1.5 border-[1.5px] border-card-border rounded-control flex flex-col gap-0.5"
@@ -344,6 +399,27 @@ const handleUpdate = (nextParams: Record<string, string>): void => {
     animation: none;
   }
 }
+.scene-box::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    repeating-linear-gradient(
+      26.565deg,
+      transparent 0 15.3px,
+      color-mix(in srgb, var(--color-ink) 22%, transparent) 15.3px 16.1px
+    ),
+    repeating-linear-gradient(
+      -26.565deg,
+      transparent 0 15.3px,
+      color-mix(in srgb, var(--color-ink) 22%, transparent) 15.3px 16.1px
+    );
+  opacity: 0.45;
+  -webkit-mask-image: radial-gradient(ellipse at 50% 55%, black 35%, transparent 78%);
+  mask-image: radial-gradient(ellipse at 50% 55%, black 35%, transparent 78%);
+}
 .scene-box {
   flex-direction: row;
   align-items: center;
@@ -405,6 +481,45 @@ const handleUpdate = (nextParams: Record<string, string>): void => {
   }
   .work-panel {
     max-height: 260px;
+  }
+}
+.stage-card.has-fill-scene {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.stage-card.has-fill-scene .work-panel {
+  max-height: 96px;
+}
+.scene-box.fill-scene {
+  flex: 1 1 0;
+  min-height: 260px;
+  padding: 0;
+}
+.scene-box.fill-scene .scene-diagram {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+/* Below 1200px the action card is no longer floating, so the scene starts under it, not behind it. */
+@media (max-width: 1200px) {
+  .scene-box.fill-scene .scene-diagram {
+    position: relative;
+    inset: auto;
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+  }
+}
+/* On phones the page scrolls, so the scene takes its own height instead of sharing a fixed one. */
+@media (max-width: 1023px) {
+  .stage-card.has-fill-scene {
+    flex: none;
+    overflow: visible;
+  }
+  .scene-box.fill-scene {
+    flex: none;
+    height: min(150vw, 640px);
   }
 }
 </style>

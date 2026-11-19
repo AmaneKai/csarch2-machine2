@@ -3,6 +3,7 @@ import { encodeDecimalText, roundingModes } from '../../../entities/ieee754'
 import { fillTemplate, type Lesson } from '../../../shared/lib/lesson'
 import { countSentenceWords, splitSentences } from '../../../shared/lib/text'
 import {
+  buildRoundingData,
   buildRoundingLesson,
   dotPosition,
   layoutTicks,
@@ -298,6 +299,46 @@ describe('Test 10 - the rounding query schema keeps valid inputs and defaults sa
         expect(
           Number.isNaN(parseRoundingQuery(new URLSearchParams('value=0.1&digits=abc')).digits),
         ).toBe(true)
+      })
+    })
+  })
+})
+
+describe('Test 11 - Ties to even steps and scene data [Positive]', () => {
+  describe('Given: exact tie 2.5 (1 digit), non-tie 2.345 (2 digits), and exact 0.0625 (3 digits)', () => {
+    describe('When: prepared with ties focus', () => {
+      it('Then: ties include Near miss, non-ties stop at Nearest, and exact values stop at Exact', () => {
+        const tie = prepareRoundingLesson('2.5', 1, 'ties')
+        const nonTie = prepareRoundingLesson('2.345', 2, 'ties')
+        const exact = prepareRoundingLesson('0.0625', 3, 'ties')
+        if (tie.kind !== 'lesson' || nonTie.kind !== 'lesson' || exact.kind !== 'lesson') {
+          throw new Error('Expected lessons')
+        }
+        expect(stepNames(tie.lesson)).toEqual([
+          'Binary',
+          'Neighbors',
+          'Middle',
+          'Nearest',
+          'Near miss',
+        ])
+        expect(stepNames(nonTie.lesson)).toEqual(['Binary', 'Neighbors', 'Middle', 'Nearest'])
+        expect(stepNames(exact.lesson)).toEqual(['Binary', 'Exact'])
+      })
+
+      it('Then: buildRoundingData flags ties and exact values accurately (including negative exact)', () => {
+        const tieData = buildRoundingData('2.5', 1)
+        const carryTie = buildRoundingData('3.5', 1)
+        const exactNeg = buildRoundingData('-2.5', 2)
+        expect(tieData?.tie).toBe(true)
+        expect(tieData?.exact).toBe(false)
+        expect(carryTie?.tie).toBe(true)
+        expect(exactNeg?.exact).toBe(true)
+        expect(exactNeg?.tie).toBe(false)
+        // All four methods must agree on an exact negative value.
+        expect(exactNeg?.decisions.chop.tv).toBe(exactNeg?.sv)
+        expect(exactNeg?.decisions.up.tv).toBe(exactNeg?.sv)
+        expect(exactNeg?.decisions.down.tv).toBe(exactNeg?.sv)
+        expect(exactNeg?.decisions.nearest.tv).toBe(exactNeg?.sv)
       })
     })
   })

@@ -21,9 +21,9 @@ const specialChoices = [
 const inputClass =
   'h-[30px] px-2 border border-line-strong rounded-control bg-bg text-ink text-xs w-[88px] min-w-[72px]'
 const modeSelectClass =
-  'h-[30px] px-1.5 border border-line-strong rounded-control bg-bg text-ink text-xs w-[118px] min-w-[96px]'
+  'h-[30px] px-1.5 border border-line-strong rounded-control bg-bg text-ink text-xs [field-sizing:content] min-w-[118px] max-w-[200px]'
 const specialSelectClass =
-  'h-[30px] px-2 border border-line-strong rounded-control bg-bg text-ink text-xs w-[138px]'
+  'h-[30px] px-2 border border-line-strong rounded-control bg-bg text-ink text-xs [field-sizing:content] min-w-[138px] max-w-[220px]'
 const labelClass = 'inline-flex items-center gap-[5px] text-xs text-muted'
 </script>
 
