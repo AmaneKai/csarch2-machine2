@@ -75,7 +75,6 @@ const registerPosition = (index: number): Point => {
     fractionFirstRow + Math.floor(offset / 8) * fractionRowStep,
   )
 }
-const placeValues = [128, 64, 32, 16, 8, 4, 2, 1]
 
 type Layers = {
   stage: SVGGElement

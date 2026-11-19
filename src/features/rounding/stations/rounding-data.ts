@@ -16,6 +16,11 @@ export type Decision = { tv: number; isR: boolean; tie: boolean }
  */
 export type RoundingData = {
   n: number
+  /**
+   * The line is drawn on the significand 1.xxx, but every printed number is the real value: the
+   * significand times 2 to this power. 2.345 is 1.172516 × 2¹, so the line reads 2.345, not 1.17.
+   */
+  exponent: number
   sign: 1 | -1
   s: number
   sv: number
@@ -112,6 +117,7 @@ export const buildRoundingData = (input: string, digits: number): RoundingData |
   }
   return {
     n,
+    exponent: context.exponent,
     sign,
     s,
     sv: sign * s,

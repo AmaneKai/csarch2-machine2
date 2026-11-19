@@ -45,7 +45,6 @@ export type ConvertData = {
 /** The strip and belts of the sample scene have room for this many cells. */
 export const stripCapacity = 9
 export const beltCapacity = 8
-const fractionWidth = 23
 
 /**
  * Returns the station data when the stage can draw the number as the sample does: an exact

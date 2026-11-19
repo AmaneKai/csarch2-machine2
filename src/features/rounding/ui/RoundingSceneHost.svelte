@@ -237,7 +237,7 @@ onDestroy(() => {
       class="flex flex-col min-h-0"
       class:hidden={!measuring && !panels.B.visible}
       style:opacity={panels.B.opacity}
-      style:flex="190 1 0"
+      style:flex="230 1 0"
     >
       <p class="m-0 text-xs font-bold text-muted">The number line</p>
       <svg
@@ -252,7 +252,7 @@ onDestroy(() => {
       class="flex flex-col min-h-0"
       class:hidden={!measuring && !panels.C.visible}
       style:opacity={panels.C.opacity}
-      style:flex="104 1 0"
+      style:flex="100 1 0"
     >
       <p class="m-0 text-xs font-bold text-muted">The result as bit blocks</p>
       <svg
@@ -323,6 +323,11 @@ onDestroy(() => {
   width: 100%;
   min-height: 0;
   padding: 4px 0;
+}
+/* The column rule sets display: flex, which beat the hidden utility, so a hidden column still kept
+   its width. Hidden must win so the visible drawings get the whole stage. */
+.columns .hidden {
+  display: none;
 }
 .columns.measuring {
   visibility: hidden;

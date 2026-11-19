@@ -1,3 +1,4 @@
+import { superscript } from '../../../shared/lib/text'
 import {
   animate,
   applyCube,
@@ -90,6 +91,8 @@ export const createRoundingStations = (
   focus: RoundingFocus = 'methods',
 ) => {
   const m = data
+  /** Labels print the real value, not the significand the line is drawn on. */
+  const formatReal = (value: number): string => format(value * 2 ** m.exponent)
   const n = m.n
   // The last kept bit of each neighbor decides a tie. Carry-out (10.00…) also ends in 0.
   const lastBit = (value: number): number => Math.round(Math.abs(value) * 2 ** n) % 2
@@ -131,8 +134,9 @@ export const createRoundingStations = (
     integer === 2 ** (n + 1)
       ? `10.${'0'.repeat(n)}`
       : `1.${(integer - 2 ** n).toString(2).padStart(n, '0')}`
+  const powerText = m.exponent === 0 ? '' : ` × 2${superscript(m.exponent)}`
   const bitsText = (value: number): string =>
-    `${value < 0 ? '− ' : '+ '}${binaryMagnitude(Math.round(Math.abs(value) * 2 ** n))}`
+    `${value < 0 ? '− ' : '+ '}${binaryMagnitude(Math.round(Math.abs(value) * 2 ** n))}${powerText}`
 
   const poly = (points: number[][], fill: string, parent: Element): SVGElement =>
     create(
@@ -447,7 +451,21 @@ export const createRoundingStations = (
     }
   }
 
-  const indexOf = (value: number): number => ((value - m.min) / (m.max - m.min)) * lineOrigin.len
+  /**
+   * Ticks sit at equal distances, one after another, even when the step size doubles at a power of
+   * two. A purely linear scale squeezed L, M and R into a corner whenever the line crossed a power
+   * of two, as in 0.5 … 8. A value between two ticks is placed proportionally between them.
+   */
+  const tickSpacing = lineOrigin.len / (m.ticks.length - 1)
+  const indexOf = (value: number): number => {
+    const last = m.ticks.length - 1
+    if (value <= m.ticks[0]) return 0
+    if (value >= m.ticks[last]) return last * tickSpacing
+    const right = m.ticks.findIndex((tick) => tick >= value)
+    const low = m.ticks[right - 1]
+    const high = m.ticks[right]
+    return (right - 1 + (value - low) / (high - low)) * tickSpacing
+  }
   const position = (value: number): Point => iso(lineOrigin.x, lineOrigin.y, indexOf(value), 0)
   const setPillar = (
     pillar: { l: SVGElement; r: SVGElement; t: SVGElement },
@@ -520,7 +538,7 @@ export const createRoundingStations = (
         },
         g,
         // Only the value: the bits of each neighbor are shown by the result blocks and the table.
-        format(value),
+        formatReal(value),
       )
       // Ticks that sit closer than about one and a half cells would print their labels on top of
       // each other. A label is kept for the neighbors L and R and for any tick far enough from the
@@ -629,7 +647,7 @@ export const createRoundingStations = (
         opacity: 0,
       },
       svg,
-      `one step = ${trim(2 ** -n)}`,
+      `one step = ${trim(2 ** (m.exponent - n))}`,
     )
     // The readout states the neighbors, the value and the halfway point in order, in flat text
     // away from the slab, so nobody has to read numbers off the slanted line. It sits in the empty
@@ -653,9 +671,9 @@ export const createRoundingStations = (
       145,
       700,
       palette.navy,
-      `L = ${format(m.lo)}  ≤  ${format(m.sv)}  ≤  R = ${format(m.hi)}`,
+      `L = ${formatReal(m.lo)}  ≤  ${formatReal(m.sv)}  ≤  R = ${formatReal(m.hi)}`,
     )
-    line.midNote = readout(163, 500, palette.mute, `M = ${format(m.mid)} is halfway`)
+    line.midNote = readout(163, 500, palette.mute, `M = ${formatReal(m.mid)} is halfway`)
     // Only a tie draws the parity lines, so other values keep their compact layout.
     if (m.tie) {
       const binary = (value: number): string =>
@@ -671,7 +689,7 @@ export const createRoundingStations = (
           185 + index * 18,
           isEven ? 700 : 500,
           isEven ? palette.fracText : palette.mute,
-          `${name} = ${binary(value)} ends in ${lastBit(value)} → ${isEven ? 'even ✓' : 'odd'}`,
+          `${name} = ${binary(value)}${powerText} ends in ${lastBit(value)} → ${isEven ? 'even ✓' : 'odd'}`,
         )
       })
     }
@@ -718,7 +736,7 @@ export const createRoundingStations = (
         'font-family': 'var(--font-mono)',
       },
       line.tag,
-      `value = ${format(m.sv)}`,
+      `value = ${formatReal(m.sv)}`,
     )
     // The near-miss moves the ball off the real value, so it carries its own tag.
     line.nudgeTag = create('g', { opacity: 0 }, dotGroup)
@@ -750,7 +768,7 @@ export const createRoundingStations = (
         ? 'even wins ✓'
         : nudge
           ? 'nearer wins'
-          : `result ${format(value)}`
+          : `result ${formatReal(value)}`
   const makePill = (value: number, text: string, opacity: number): SVGElement => {
     const p = position(value)
     const width = Math.max(84, Math.ceil(text.length * 7.5 + 18))
@@ -770,7 +788,11 @@ export const createRoundingStations = (
   }
   const fillRow = (method: Method): void => {
     const decision = m.decisions[method]
-    dom.tableRow(method, [format(decision.tv), bitsText(decision.tv), format(decision.tv - m.sv)])
+    dom.tableRow(method, [
+      formatReal(decision.tv),
+      bitsText(decision.tv),
+      formatReal(decision.tv - m.sv),
+    ])
   }
 
   const snap = (state: PanelState): void => {
@@ -1036,9 +1058,9 @@ export const createRoundingStations = (
               dom.tableRow(
                 method,
                 [
-                  format(m.decisions[method].tv),
+                  formatReal(m.decisions[method].tv),
                   bitsText(m.decisions[method].tv),
-                  format(m.decisions[method].tv - m.sv),
+                  formatReal(m.decisions[method].tv - m.sv),
                 ],
                 true,
               )
@@ -1047,9 +1069,9 @@ export const createRoundingStations = (
                   dom.tableRow(
                     method,
                     [
-                      format(m.decisions[method].tv),
+                      formatReal(m.decisions[method].tv),
                       bitsText(m.decisions[method].tv),
-                      format(m.decisions[method].tv - m.sv),
+                      formatReal(m.decisions[method].tv - m.sv),
                     ],
                     false,
                   ),

@@ -1,5 +1,4 @@
 <script lang="ts">
-import { Gauge } from '@lucide/svelte'
 import {
   getAnimationSpeed,
   maximumAnimationSpeed,
