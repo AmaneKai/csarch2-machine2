@@ -1,5 +1,9 @@
 <script lang="ts">
-import { BookOpen, ListChecks, Menu, Moon, Sun } from '@lucide/svelte'
+import BookOpen from '@lucide/svelte/icons/book-open'
+import ListChecks from '@lucide/svelte/icons/list-checks'
+import Menu from '@lucide/svelte/icons/menu'
+import Moon from '@lucide/svelte/icons/moon'
+import Sun from '@lucide/svelte/icons/sun'
 import { onMount } from 'svelte'
 import { isDarkNow, saveTheme } from '../../shared/design'
 import { defaultLesson, shellLessonHref } from '../model'

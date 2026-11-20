@@ -36,7 +36,16 @@ type Props = {
 }
 const { meta, step, params, oncomplete }: Props = $props()
 
-const resolved = $derived(resolveLesson(meta, params))
+// The route hands over a new URLSearchParams on every step. Keying on its text keeps the resolved
+// lesson, and with it the scene data, the same object until an input really changes.
+const paramsText = $derived(params.toString())
+const stableParams = $derived(new URLSearchParams(paramsText))
+const metaId = $derived(meta.id)
+const stableMeta = $derived.by(() => {
+  void metaId
+  return untrack(() => meta)
+})
+const resolved = $derived(resolveLesson(stableMeta, stableParams))
 
 let player = $state<ReturnType<typeof createStepPlayer> | null>(null)
 let playerLessonId = $state('')
@@ -264,15 +273,15 @@ const handleKey = (event: KeyboardEvent): void => {
 
 const roundingFocus = $derived<RoundingFocus>(meta.lesson === 'ties' ? 'ties' : 'methods')
 const roundingData = $derived.by(() => {
-  if (meta.kind !== 'rounding') return null
-  const query = parseRoundingQuery(params, meta.defaults)
+  if (stableMeta.kind !== 'rounding') return null
+  const query = parseRoundingQuery(stableParams, stableMeta.defaults)
   return buildRoundingData(query.value, query.digits)
 })
 // The decimal lesson and the special-value lessons all draw their stage with the same stations.
 const stationScene = $derived.by(() => {
-  if (meta.kind !== 'convert') return null
-  const query = parseConvertQuery(params, meta.defaults)
-  if (meta.lesson === 'decimal') {
+  if (stableMeta.kind !== 'convert') return null
+  const query = parseConvertQuery(stableParams, stableMeta.defaults)
+  if (stableMeta.lesson === 'decimal') {
     return buildDecimalScene(query.value, query.mode)
   }
   return buildPatternData(query.value, query.mode)

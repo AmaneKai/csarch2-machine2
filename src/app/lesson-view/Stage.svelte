@@ -1,16 +1,14 @@
 <script lang="ts">
-import {
-  ChevronLeft,
-  ChevronRight,
-  FileText,
-  Pause,
-  Play,
-  RotateCcw,
-  SlidersHorizontal,
-} from '@lucide/svelte'
-import { type Snippet, tick } from 'svelte'
+import ChevronLeft from '@lucide/svelte/icons/chevron-left'
+import ChevronRight from '@lucide/svelte/icons/chevron-right'
+import FileText from '@lucide/svelte/icons/file-text'
+import Pause from '@lucide/svelte/icons/pause'
+import Play from '@lucide/svelte/icons/play'
+import RotateCcw from '@lucide/svelte/icons/rotate-ccw'
+import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal'
+import type { Snippet } from 'svelte'
 import { type ChipDefinition, groupWorkBlocks, type Move } from '../../shared/lib/lesson'
-import { captionFade } from '../../shared/lib/motion'
+import { captionFade, isSceneAnimating } from '../../shared/lib/motion'
 import { type BlockState, Register } from '../../shared/ui/register'
 import { WorkBlocksList } from '../../shared/ui/work'
 import type { LessonMeta } from '../model'
@@ -77,24 +75,28 @@ const {
 let mobileEditOpen = $state(false)
 let workOpen = $state(false)
 let workContainer: HTMLElement | undefined = $state()
+const animating = $derived(isSceneAnimating())
 
+/** Keeps the newest work row in view. It runs only when rows are added, not on every frame. */
 $effect(() => {
-  moveIndex
-  move.items.length
-  const scrollToBottom = (): void => {
-    if (workContainer) workContainer.scrollTop = workContainer.scrollHeight
-  }
-  void tick().then(() => {
-    requestAnimationFrame(scrollToBottom)
-  })
-  if (!playing) return
+  const container = workContainer
+  if (!container) return
   let frame = 0
-  const keepScrolling = (): void => {
-    scrollToBottom()
-    frame = requestAnimationFrame(keepScrolling)
+  const scrollToBottom = (): void => {
+    frame = 0
+    const bottom = container.scrollHeight
+    if (container.scrollTop !== bottom) container.scrollTop = bottom
   }
-  frame = requestAnimationFrame(keepScrolling)
-  return () => cancelAnimationFrame(frame)
+  const schedule = (): void => {
+    if (frame === 0) frame = requestAnimationFrame(scrollToBottom)
+  }
+  const observer = new MutationObserver(schedule)
+  observer.observe(container, { childList: true, subtree: true })
+  schedule()
+  return () => {
+    observer.disconnect()
+    cancelAnimationFrame(frame)
+  }
 })
 
 const workBlocks = $derived(groupWorkBlocks(move.items, firstNewItem))
@@ -291,8 +293,11 @@ const handleUpdate = (nextParams: Record<string, string>): void => {
       aria-live="polite"
     >
       <span class="text-xs font-extrabold tracking-[0.06em] uppercase text-muted">
-        <span class="live-dot" aria-hidden="true"></span>
+        <span class="live-dot" class:animating aria-hidden="true"></span>
         CURRENT ACTION
+        <span class="status" class:animating aria-hidden="true">
+          {animating ? 'animating…' : 'done ✓'}
+        </span>
       </span>
       {#key move.caption}
         <p class="m-0 text-xs leading-[1.35] text-ink" use:captionFade>{move.caption}</p>
@@ -381,7 +386,20 @@ const handleUpdate = (nextParams: Record<string, string>): void => {
   background: var(--color-ok-ink);
   margin-right: 4px;
   vertical-align: middle;
-  animation: live-pulse 2s ease-in-out infinite;
+}
+.live-dot.animating {
+  background: var(--color-primary);
+  animation: live-pulse 1s ease-in-out infinite;
+}
+.status {
+  margin-left: 6px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-ok-ink);
+}
+.status.animating {
+  color: var(--color-primary);
 }
 @keyframes live-pulse {
   0%,
@@ -395,7 +413,7 @@ const handleUpdate = (nextParams: Record<string, string>): void => {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .live-dot {
+  .live-dot.animating {
     animation: none;
   }
 }
@@ -406,19 +424,13 @@ const handleUpdate = (nextParams: Record<string, string>): void => {
   z-index: 0;
   pointer-events: none;
   background-image:
-    repeating-linear-gradient(
-      26.565deg,
-      transparent 0 15.3px,
-      color-mix(in srgb, var(--color-ink) 22%, transparent) 15.3px 16.1px
-    ),
+    radial-gradient(ellipse at 50% 55%, transparent 35%, var(--color-bg) 78%),
+    repeating-linear-gradient(26.565deg, transparent 0 15.3px, var(--color-grid-line) 15.3px 16.1px),
     repeating-linear-gradient(
       -26.565deg,
       transparent 0 15.3px,
-      color-mix(in srgb, var(--color-ink) 22%, transparent) 15.3px 16.1px
+      var(--color-grid-line) 15.3px 16.1px
     );
-  opacity: 0.45;
-  -webkit-mask-image: radial-gradient(ellipse at 50% 55%, black 35%, transparent 78%);
-  mask-image: radial-gradient(ellipse at 50% 55%, black 35%, transparent 78%);
 }
 .scene-box {
   flex-direction: row;

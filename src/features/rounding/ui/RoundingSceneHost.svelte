@@ -8,6 +8,7 @@ let lastReplay = -1
 
 <script lang="ts">
 import { onDestroy, tick, untrack } from 'svelte'
+import { markSceneAnimating } from '../../../shared/lib/motion'
 import type { Method, RoundingData } from '../stations/rounding-data'
 import {
   applyMinimumText,
@@ -71,6 +72,7 @@ const show = (target: number, play: boolean): void => {
     .filter((entry) => entry.k === target)
   const last = positions[positions.length - 1].index
   if (!play) {
+    markSceneAnimating(0)
     active.go(last, -1)
     return
   }
@@ -82,6 +84,7 @@ const show = (target: number, play: boolean): void => {
     previous = entry.index
     delay += (active.stations[target].moves[order].duration + 450) * currentTimeScale()
   })
+  markSceneAnimating(delay)
 }
 
 /** Every drawing keeps its labels at least 11 screen pixels tall. The smallest scale decides. */
@@ -114,13 +117,13 @@ $effect(() => {
   return () => observer.disconnect()
 })
 
+let runnerVersion = $state(0)
+
 $effect(() => {
   if (!digitsSvg || !tankSvg || !lineSvg || !resultSvg) return
   const elements = { digitsSvg, tankSvg, lineSvg, resultSvg }
   const source = data
   const activeFocus = focus
-  const step = stepIndex
-  const replay = replayCount
   untrack(() => {
     runner?.stop()
     runner = createRoundingStations(
@@ -144,14 +147,6 @@ $effect(() => {
       source,
       activeFocus,
     )
-    const sameLesson = lastData === source && lastFocus === activeFocus
-    const replayed = replay !== lastReplay && lastReplay !== -1
-    const forward = sameLesson && (step === lastStep + 1 || step === lastStep)
-    const shouldPlay = replayed || (step === 0 && !sameLesson) ? true : forward
-    lastData = source
-    lastFocus = activeFocus
-    lastStep = step
-    lastReplay = replay
     const created = runner
     measuring = true
     void tick().then(() => {
@@ -164,17 +159,39 @@ $effect(() => {
       syncTextFloor()
       measuring = false
       void tick().then(() => {
-        if (runner === created) show(step, shouldPlay)
+        if (runner === created) runnerVersion += 1
       })
     })
   })
   return () => {
     clearChain()
     runner?.stop()
+    runner = undefined
   }
 })
 
+$effect(() => {
+  if (runnerVersion === 0) return
+  const source = data
+  const activeFocus = focus
+  const step = stepIndex
+  const replay = replayCount
+  untrack(() => {
+    const sameLesson = lastData === source && lastFocus === activeFocus
+    const replayed = replay !== lastReplay && lastReplay !== -1
+    const forward = sameLesson && Math.abs(step - lastStep) <= 1
+    const shouldPlay = replayed || (step === 0 && !sameLesson) ? true : forward
+    lastData = source
+    lastFocus = activeFocus
+    lastStep = step
+    lastReplay = replay
+    show(step, shouldPlay)
+  })
+  return clearChain
+})
+
 onDestroy(() => {
+  markSceneAnimating(0)
   clearChain()
   runner?.stop()
   setLessonPace(1)
@@ -295,6 +312,10 @@ onDestroy(() => {
 </div>
 
 <style>
+/* Redrawing a scene must not make the browser lay out the whole page again. */
+svg {
+  contain: layout paint;
+}
 /* Each column gets its own gap so values such as "+ 1.01" and "0.077484" never run together. */
 .summary th,
 .summary td {

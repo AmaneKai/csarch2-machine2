@@ -11,6 +11,7 @@ let lastReplay = -1
 
 <script lang="ts">
 import { onDestroy, untrack } from 'svelte'
+import { markSceneAnimating } from '../../../shared/lib/motion'
 import type { ConvertData } from '../stations/convert-data'
 import { createConvertStations, type PlanItem } from '../stations/convert-stations'
 import {
@@ -34,7 +35,8 @@ const clearChain = (): void => {
 
 /**
  * The lesson's steps are the stations. Moving forward one step plays the station's moves one after
- * another, as the sample does. A jump or going back draws the station's finished state directly.
+ * another, as the sample does. Going back one step plays the step it lands on the same way. A
+ * longer jump draws the station's finished state directly.
  */
 const show = (target: number, play: boolean): void => {
   const active = runner
@@ -50,6 +52,7 @@ const show = (target: number, play: boolean): void => {
   const isNote = lesson.steps[target].moves[0].id.startsWith('note.')
   const last = positions[isNote ? 0 : positions.length - 1].index
   if (!play) {
+    markSceneAnimating(0)
     active.go(last, -1)
     return
   }
@@ -61,6 +64,7 @@ const show = (target: number, play: boolean): void => {
     previous = entry.index
     delay += (lesson.steps[target].moves[order].duration + 450) * currentTimeScale()
   })
+  markSceneAnimating(delay)
 }
 
 /** Keeps every label at least 11 screen pixels tall, whatever the scale of the scene is. */
@@ -87,12 +91,13 @@ $effect(() => {
   return () => observer.disconnect()
 })
 
+let runnerVersion = $state(0)
+
+/** Builds the stage once per lesson. Moving between steps reuses it instead of redrawing it. */
 $effect(() => {
   if (!svg) return
   const element = svg
   const source = data
-  const step = stepIndex
-  const replay = replayCount
   untrack(() => {
     runner?.stop()
     runner = createConvertStations(element, source, () => syncTextFloor(element), plan)
@@ -102,21 +107,34 @@ $effect(() => {
       runner.refit()
     }
     syncTextFloor(element)
+    runnerVersion += 1
+  })
+  return () => {
+    clearChain()
+    runner?.stop()
+    runner = undefined
+  }
+})
+
+$effect(() => {
+  if (runnerVersion === 0) return
+  const source = data
+  const step = stepIndex
+  const replay = replayCount
+  untrack(() => {
     const sameLesson = lastData === source
     const replayed = replay !== lastReplay && lastReplay !== -1
-    const forward = sameLesson && (step === lastStep + 1 || step === lastStep)
+    const forward = sameLesson && Math.abs(step - lastStep) <= 1
     show(step, replayed || (step === 0 && !sameLesson) ? true : forward)
     lastData = source
     lastStep = step
     lastReplay = replay
   })
-  return () => {
-    clearChain()
-    runner?.stop()
-  }
+  return clearChain
 })
 
 onDestroy(() => {
+  markSceneAnimating(0)
   clearChain()
   runner?.stop()
 })
@@ -130,3 +148,10 @@ onDestroy(() => {
   class="w-full h-full max-h-full"
   data-testid="convert-scene"
 ></svg>
+
+<style>
+/* Redrawing the scene must not make the browser lay out the whole page again. */
+svg {
+  contain: layout paint;
+}
+</style>

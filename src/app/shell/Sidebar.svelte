@@ -1,5 +1,6 @@
 <script lang="ts">
-import { Check, ChevronRight } from '@lucide/svelte'
+import Check from '@lucide/svelte/icons/check'
+import ChevronRight from '@lucide/svelte/icons/chevron-right'
 import { cubicOut } from 'svelte/easing'
 import { slide } from 'svelte/transition'
 import { prefersReducedMotion } from '../../shared/lib/motion'

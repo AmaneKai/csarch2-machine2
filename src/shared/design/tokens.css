@@ -1,5 +1,6 @@
 @theme static {
   --color-bg: light-dark(#f6f7f9, #0e1116);
+  --color-grid-line: light-dark(rgb(17 24 39 / 10%), rgb(238 242 248 / 10%));
   --color-card: light-dark(#ffffff, #151b26);
   --color-ink: light-dark(#111827, #eef2f8);
   --color-ink-2: light-dark(#374151, #cbd5e1);

@@ -14,3 +14,4 @@ export {
   minimumAnimationSpeed,
   setAnimationSpeed,
 } from './animation-speed'
+export { isSceneAnimating, markSceneAnimating } from './scene-activity.svelte'

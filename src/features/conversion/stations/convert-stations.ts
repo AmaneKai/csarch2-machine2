@@ -320,7 +320,11 @@ export const createConvertStations = (
     }
   }
 
+  /** The position the stage shows finished, or null while a move is still playing. */
+  let shownPosition: number | null = null
+
   const snap = (position: number): void => {
+    shownPosition = position
     const where = lesson.flat[position]
     const move = lesson.steps[where.k].moves[where.m]
     reset(has('conv.fly', position) && !has('frac.pull', position), !has('hex.group', position))
@@ -1569,6 +1573,8 @@ export const createConvertStations = (
       }
     }
     measuring = false
+    // The measuring pass leaves whatever it drew last on the stage.
+    shownPosition = null
     const toView = (box: ReturnType<typeof empty>): View => ({
       x: box.minX - margin,
       y: box.minY - margin,
@@ -1591,11 +1597,15 @@ export const createConvertStations = (
     const where = lesson.flat[position]
     const move = lesson.steps[where.k].moves[where.m]
     if ((previous === position - 1 && previous >= 0) || forcePlay) {
-      if (previous >= 0) snap(previous)
-      else {
+      // The previous move normally ended with its finished state still on the stage. Drawing it
+      // again would tear the whole scene down for nothing.
+      if (previous >= 0) {
+        if (shownPosition !== previous) snap(previous)
+      } else {
         reset()
         objects = { g: create('g', {}, layers.stage), strip: [] }
       }
+      shownPosition = null
       move.run()
       later(() => snap(position), move.duration + 250)
     } else snap(position)

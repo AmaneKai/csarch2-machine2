@@ -177,12 +177,12 @@ const polygon = (
   return element
 }
 
+/** Writes only what changed, because every attribute write makes the browser restyle the cube. */
 export const applyCube = (cube: Cube): void => {
-  cube.g.setAttribute(
-    'transform',
-    `translate(${cube.x},${cube.y}) scale(${cube.sx * cube.sc},${cube.sc})`,
-  )
-  cube.g.setAttribute('opacity', String(cube.op))
+  const transform = `translate(${cube.x},${cube.y}) scale(${cube.sx * cube.sc},${cube.sc})`
+  const opacity = String(cube.op)
+  if (cube.g.getAttribute('transform') !== transform) cube.g.setAttribute('transform', transform)
+  if (cube.g.getAttribute('opacity') !== opacity) cube.g.setAttribute('opacity', opacity)
 }
 
 export const setCubeColor = (cube: Cube, color: string, ghost: boolean): void => {
