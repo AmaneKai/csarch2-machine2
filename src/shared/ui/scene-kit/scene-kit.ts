@@ -42,9 +42,13 @@ export const setMinimumTextUnits = (units: number): void => {
 }
 export const applyMinimumText = (root: Element): void => {
   for (const text of root.querySelectorAll('text')) {
-    const authored = Number(text.getAttribute('data-size') ?? text.getAttribute('font-size') ?? 12)
-    text.setAttribute('data-size', String(authored))
-    text.setAttribute('font-size', String(Math.max(authored, minimumTextUnits)))
+    let authoredText = text.getAttribute('data-size')
+    if (authoredText === null) {
+      authoredText = text.getAttribute('font-size') ?? '12'
+      text.setAttribute('data-size', authoredText)
+    }
+    const nextSize = String(Math.max(Number(authoredText), minimumTextUnits))
+    if (text.getAttribute('font-size') !== nextSize) text.setAttribute('font-size', nextSize)
   }
 }
 export type Point = { x: number; y: number }

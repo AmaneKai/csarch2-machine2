@@ -36,6 +36,11 @@ export type StationMove = {
   duration: number
   stage: (group: SVGGElement) => void
   run: () => void
+  /**
+   * True when `run` already leaves exactly what `stage` draws. The stage then skips the redraw at
+   * the end of the move, which would otherwise rebuild every cube in a single frame.
+   */
+  settled?: boolean
 }
 export type Station = {
   name: string
@@ -1352,8 +1357,11 @@ export const createConvertStations = (
           id: 'hex.group',
           caption: 'The 32 bits come together in one line. The ring marks the first four.',
           to: 1,
-          duration: 900,
+          // The last cube starts 31 * 30 ms late and then travels for 800 ms. The move must last
+          // that long, or the stage redraws it early and the cubes jump into the line.
+          duration: 31 * 30 + 800,
           stage: (g) => hexStage(g, 0),
+          settled: true,
           run: () => {
             // The register itself turns into the line: each cube travels to its place and shrinks,
             // and the slabs it stood on fade away.
@@ -1532,19 +1540,32 @@ export const createConvertStations = (
     base: { x: 0, y: 0, width: 380, height: 345 },
     wide: { x: 0, y: 0, width: 380, height: 345 },
   }
-  const writeView = (view: View): void => {
+  const writeView = (view: View, syncText = true): void => {
     svg.setAttribute('viewBox', `${view.x} ${view.y} ${view.width} ${view.height}`)
-    onViewChange()
+    if (syncText) onViewChange()
   }
   const animateView = (from: View, to: View, milliseconds: number): void => {
-    animate(0, 1, milliseconds, 0, 'easeInOutCubic', (value) => {
-      writeView({
-        x: from.x + (to.x - from.x) * value,
-        y: from.y + (to.y - from.y) * value,
-        width: from.width + (to.width - from.width) * value,
-        height: from.height + (to.height - from.height) * value,
-      })
-    })
+    // The text floor already follows the smallest scale of the lesson, so it only needs syncing
+    // once the zoom ends. Doing it each frame forces layout and restyles every label mid-move.
+    animate(
+      0,
+      1,
+      milliseconds,
+      0,
+      'easeInOutCubic',
+      (value) => {
+        writeView(
+          {
+            x: from.x + (to.x - from.x) * value,
+            y: from.y + (to.y - from.y) * value,
+            width: from.width + (to.width - from.width) * value,
+            height: from.height + (to.height - from.height) * value,
+          },
+          false,
+        )
+      },
+      onViewChange,
+    )
   }
   /**
    * Fits the viewBox to the real content. Every position of the lesson is drawn once. Stations
@@ -1607,7 +1628,10 @@ export const createConvertStations = (
       }
       shownPosition = null
       move.run()
-      later(() => snap(position), move.duration + 250)
+      later(() => {
+        if (move.settled) shownPosition = position
+        else snap(position)
+      }, move.duration + 250)
     } else snap(position)
   }
 
