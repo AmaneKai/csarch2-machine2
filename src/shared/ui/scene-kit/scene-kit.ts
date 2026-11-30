@@ -40,6 +40,18 @@ export const minimumScreenPixels = 11
 export const setMinimumTextUnits = (units: number): void => {
   minimumTextUnits = units
 }
+export const textUnits = (authored: number): number => Math.max(authored, minimumTextUnits)
+const pillPadding = 14
+const fitPill = (label: SVGTextElement): void => {
+  const background = label.previousElementSibling
+  if (!background || typeof label.getComputedTextLength !== 'function') return
+  const width = Math.max(
+    Number(label.getAttribute('data-pill-width')),
+    label.getComputedTextLength() + pillPadding,
+  )
+  background.setAttribute('x', String(Number(label.getAttribute('x')) - width / 2))
+  background.setAttribute('width', String(width))
+}
 export const applyMinimumText = (root: Element): void => {
   for (const text of root.querySelectorAll('text')) {
     let authoredText = text.getAttribute('data-size')
@@ -49,6 +61,7 @@ export const applyMinimumText = (root: Element): void => {
     }
     const nextSize = String(Math.max(Number(authoredText), minimumTextUnits))
     if (text.getAttribute('font-size') !== nextSize) text.setAttribute('font-size', nextSize)
+    if (text.hasAttribute('data-pill-width')) fitPill(text)
   }
 }
 export type Point = { x: number; y: number }
@@ -466,7 +479,7 @@ export const pill = (
   centerY: number,
   width: number,
   text: string,
-): { g: SVGGElement; t: SVGTextElement } => {
+): { g: SVGGElement; t: SVGTextElement; write: (value: string) => void } => {
   const g = create('g', {}, parent) as SVGGElement
   create(
     'rect',
@@ -490,11 +503,17 @@ export const pill = (
       'text-anchor': 'middle',
       fill: 'var(--color-ink)',
       'font-family': 'var(--font-mono)',
+      'data-pill-width': width,
     },
     g,
     text,
   ) as SVGTextElement
-  return { g, t: label }
+  fitPill(label)
+  const write = (value: string): void => {
+    label.textContent = value
+    fitPill(label)
+  }
+  return { g, t: label, write }
 }
 
 export const note = (

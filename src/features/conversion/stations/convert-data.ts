@@ -3,8 +3,8 @@ import { classifyConvertInput } from '../model/convert-context'
 import type { PlanItem } from './convert-stations'
 import type { RoundingMode } from '../../../entities/ieee754'
 
-export type HalvingStep = { n: string; q: string; r: number }
-export type DoublingStep = { v: string; p: string; d: number }
+export type HalvingStep = { n: string; q: string; r: number | '…'; skipped?: number }
+export type DoublingStep = { v: string; p: string; d: number | '…'; skipped?: number }
 export type PlaceTest = { pv: number; rem: number; fit: boolean; bit: number }
 export type HexGroup = { b: string; hexd: string; sum: string }
 
@@ -27,6 +27,9 @@ export type ConvertData = {
   L: number
   e: number
   swaps: number
+  shiftCounts: number[]
+  shiftTotal: number
+  rounded?: string[]
   dirn: -1 | 1
   lz: number
   ss: string[][]
@@ -42,29 +45,60 @@ export type ConvertData = {
   groups: HexGroup[]
 }
 
-/** The strip and belts of the sample scene have room for this many cells. */
-export const stripCapacity = 9
-export const beltCapacity = 8
-
-/**
- * Returns the station data when the stage can draw the number as the sample does: an exact
- * conversion that fits the strip and the belts. Longer or rounded numbers return null, and the
- * lesson falls back to the general player that collapses long rows.
- */
-/** The strip shows at most this many cells; a longer number ends in a "…" cell. */
+export const gapMark = '…'
 const displayLimit = 10
 export const display = (cells: string[]): string[] =>
-  cells.length > displayLimit ? [...cells.slice(0, displayLimit - 1), '…'] : cells
+  cells.length > displayLimit ? [...cells.slice(0, displayLimit - 1), gapMark] : cells
+
 const shownDoublingRows = 6
 const wholeBitLimit = 8
 const shiftLimit = 7
+const wholeHeadBits = 3
+const wholeTailBits = 4
+const shownLeadingZeros = 2
+const shownRowsFromFirstOne = 3
 
-/**
- * Returns the station data for a normal decimal number. Long digit strings are shortened for the
- * drawing only (the first digits and a "…" cell); the exact bits, hex and exponent come from the
- * engine. Numbers whose whole part needs more than 8 binary digits, or that are smaller than 2^-8,
- * still use the general player, because the point would travel across too many hidden digits.
- */
+type Elision<Row> = { rows: Row[]; digits: string[]; hidden: number }
+
+const elideWhole = (rows: HalvingStep[], bits: string): Elision<HalvingStep> => {
+  if (bits.length <= wholeBitLimit) return { rows, digits: bits.split(''), hidden: 0 }
+  const hidden = bits.length - wholeHeadBits - wholeTailBits
+  return {
+    rows: [
+      ...rows.slice(0, wholeTailBits),
+      { n: gapMark, q: gapMark, r: gapMark, skipped: hidden },
+      ...rows.slice(-wholeHeadBits),
+    ],
+    digits: [...bits.slice(0, wholeHeadBits), gapMark, ...bits.slice(-wholeTailBits)],
+    hidden,
+  }
+}
+
+const elideFraction = (
+  rows: DoublingStep[],
+  bits: string,
+  leadingZeros: number,
+): Elision<DoublingStep> => {
+  if (leadingZeros < shiftLimit) {
+    return { rows: rows.slice(0, shownDoublingRows), digits: bits.split(''), hidden: 0 }
+  }
+  const hidden = leadingZeros - shownLeadingZeros
+  return {
+    rows: [
+      ...rows.slice(0, shownLeadingZeros),
+      { v: gapMark, p: gapMark, d: gapMark, skipped: hidden },
+      ...rows.slice(leadingZeros, leadingZeros + shownRowsFromFirstOne),
+    ],
+    digits: [...'0'.repeat(shownLeadingZeros), gapMark, ...bits.slice(leadingZeros)],
+    hidden,
+  }
+}
+
+const keptPrefix = (cells: string[]): string => {
+  const gap = cells.indexOf(gapMark)
+  return cells.slice(2, gap === -1 ? cells.length : gap).join('')
+}
+
 export const buildDecimalScene = (
   input: string,
   mode: RoundingMode,
@@ -73,52 +107,56 @@ export const buildDecimalScene = (
   if (classified.kind !== 'normal') return null
   const context = classified.context
   const encoding = context.conversion.encoding
-  if (context.carried) return null
 
-  const hv: HalvingStep[] = context.halving.map((row) => ({
+  const allHalving: HalvingStep[] = context.halving.map((row) => ({
     n: String(row.number),
     q: String(row.quotient),
     r: row.remainder,
   }))
-  if (hv.length > beltCapacity + 1) return null
-  const db: DoublingStep[] = context.doubling.skipped
+  const allDoubling: DoublingStep[] = context.doubling.skipped
     ? []
-    : context.doubling.rows
-        .slice(0, shownDoublingRows)
-        .map((row) => ({ v: row.before, p: row.product, d: row.digit }))
+    : context.doubling.rows.map((row) => ({ v: row.before, p: row.product, d: row.digit }))
+  const fractionBits = context.doubling.skipped ? '' : context.doubling.digits
 
-  const wb = context.wholeBits
-  const fb = context.doubling.skipped ? '' : context.doubling.digits
-  const cellsFull = `${wb}.${fb}`.split('')
-  const P0 = wb.length
-  const L = cellsFull.indexOf('1')
   const whole = context.whole > 0n
-  const e = whole ? wb.length - 1 : -(L - 1)
+  const leadingZeros = whole ? 0 : fractionBits.indexOf('1')
+  const wholePart = elideWhole(allHalving, context.wholeBits)
+  const fractionPart = elideFraction(allDoubling, fractionBits, leadingZeros)
+  const hidden = wholePart.hidden + fractionPart.hidden
+
+  const wb = wholePart.digits.join('')
+  const fb = fractionPart.digits.join('')
+  const cellsFull = [...wholePart.digits, '.', ...fractionPart.digits]
+  const P0 = wholePart.digits.length
+  const L = cellsFull.indexOf('1')
+  const e = whole ? context.wholeBits.length - 1 : -(leadingZeros + 1)
   if (e !== context.plan.exponent)
     throw new Error('Internal error: station exponent differs from the core')
   const swaps = whole ? P0 - 1 : L - 1
   const dirn = whole ? -1 : 1
   const lz = whole ? 0 : L - 1
-  if (P0 > wholeBitLimit || swaps > shiftLimit) return null
 
   const ss: string[][] = [cellsFull.slice()]
   const shifted = cellsFull.slice()
+  const shiftCounts: number[] = []
   let point = P0
+  let shifts = 0
   for (let step = 0; step < swaps; step += 1) {
     const next = point + dirn
     const held = shifted[point]
+    shifts += shifted[next] === gapMark ? hidden : 1
     shifted[point] = shifted[next]
     shifted[next] = held
     point = next
     ss.push(shifted.slice())
+    shiftCounts.push(shifts)
   }
-  const trimmed = shifted.slice(lz)
-  const shownTrimmed = display(trimmed)
-  const fd = shownTrimmed
-    .slice(2)
-    .filter((cell) => cell !== '…')
-    .join('')
+  const shownTrimmed = display(shifted.slice(lz))
+  const fd = keptPrefix(shownTrimmed)
   const frac = context.fractionBits
+  const rounded = context.carried
+    ? shownTrimmed.map((cell, index) => (index < 2 || cell === gapMark ? cell : '0'))
+    : undefined
 
   const biased = context.biased
   const tests: PlaceTest[] = exponentTests(biased).map((test) => ({
@@ -146,21 +184,24 @@ export const buildDecimalScene = (
     a: decimalText(context.value.numerator, context.value.denominator),
     w: String(context.whole),
     f: fractionText.startsWith('0') ? fractionText : `0${fractionText}`,
-    hv,
+    hv: wholePart.rows,
     wb,
-    db,
+    db: fractionPart.rows,
     fb,
     cells: display(cellsFull),
     P0,
     L,
     e,
     swaps,
+    shiftCounts,
+    shiftTotal: Math.abs(e),
+    rounded,
     dirn,
     lz,
     ss,
     sh: display(shifted),
     trm: shownTrimmed,
-    fd,
+    fd: rounded ? keptPrefix(rounded) : fd,
     frac,
     E: biased,
     eb: biased.toString(2).padStart(8, '0'),
@@ -174,11 +215,17 @@ export const buildDecimalScene = (
   const inexact = encoding.remainderClass !== 'exact'
   if (!inexact) return { data, plan: undefined }
   const dropped = encoding.droppedBits.slice(0, 8)
-  const verdict = encoding.tie
+  const dropVerdict = encoding.tie
     ? 'a tie: the even neighbor wins'
     : encoding.remainderClass === 'above-half'
       ? 'above half: round up'
       : 'below half: round down'
+  const lines = context.carried
+    ? ['round up: the 1s carry into 0s', `n rises from ${e} to ${context.finalExponent}`]
+    : [
+        `dropped 0.${dropped}${encoding.droppedBitsTruncated || dropped.length < encoding.droppedBits.length ? gapMark : ''}`,
+        dropVerdict,
+      ]
   const plan: PlanItem[] = [
     'sign',
     'binary',
@@ -186,10 +233,7 @@ export const buildDecimalScene = (
     {
       note: 'Cut to 24 digits',
       label: 'round',
-      lines: [
-        `dropped 0.${dropped}${encoding.droppedBitsTruncated || dropped.length < encoding.droppedBits.length ? '…' : ''}`,
-        verdict,
-      ],
+      lines,
     },
     'exponent',
     'fraction',

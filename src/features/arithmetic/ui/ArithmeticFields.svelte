@@ -1,41 +1,70 @@
 <script lang="ts">
-import { normalizeFloatText } from '../../../shared/lib/text'
+import { type OperandFormat, operandFormatSchema } from '../../../shared/lib/validation'
 import { arithmeticModeOptions } from '../model/arithmetic-dispatch'
+import { withoutHexPrefix } from '../model/operand-format'
 
 type Props = {
   operandA: string
   operandB: string
+  formatA: OperandFormat
+  formatB: OperandFormat
   mode: string
 }
-let { operandA = $bindable(), operandB = $bindable(), mode = $bindable() }: Props = $props()
+let {
+  operandA = $bindable(),
+  operandB = $bindable(),
+  formatA = $bindable(),
+  formatB = $bindable(),
+  mode = $bindable(),
+}: Props = $props()
 
 const baseControl =
   'h-[30px] px-1.5 border border-line-strong rounded-control bg-bg text-ink text-xs'
 const labelClass = 'inline-flex items-center gap-1 text-xs text-muted'
 </script>
 
-<label class={labelClass}>
-  <span class="font-bold">A</span>
-  <input
-    class="{baseControl} w-[76px] min-w-[60px]"
-    type="text"
-    bind:value={operandA}
-    onblur={() => (operandA = normalizeFloatText(operandA))}
-    autocomplete="off"
-    spellcheck="false"
-  >
-</label>
-<label class={labelClass}>
-  <span class="font-bold">B</span>
-  <input
-    class="{baseControl} w-[76px] min-w-[60px]"
-    type="text"
-    bind:value={operandB}
-    onblur={() => (operandB = normalizeFloatText(operandB))}
-    autocomplete="off"
-    spellcheck="false"
-  >
-</label>
+{#snippet operandField(
+  label: string,
+  value: string,
+  format: OperandFormat,
+  write: (nextValue: string, nextFormat: OperandFormat) => void,
+)}
+  <span class="inline-flex items-center gap-1">
+    <label class={labelClass}>
+      <span class="font-bold">{label}</span>
+      <input
+        class="{baseControl} w-[86px] min-w-[60px]"
+        type="text"
+        {value}
+        oninput={(event) => write(event.currentTarget.value, format)}
+        autocomplete="off"
+        spellcheck="false"
+      >
+    </label>
+    <select
+      class="{baseControl} [field-sizing:content]"
+      aria-label="Format of {label}"
+      data-waits-for-submit
+      value={format}
+      onchange={(event) => {
+        const picked = operandFormatSchema.catch('decimal').parse(event.currentTarget.value)
+        write(picked === 'decimal' ? withoutHexPrefix(value) : value, picked)
+      }}
+    >
+      <option value="decimal">Dec</option>
+      <option value="hex">Hex</option>
+    </select>
+  </span>
+{/snippet}
+
+{@render operandField('A', operandA, formatA, (nextValue, nextFormat) => {
+  operandA = nextValue
+  formatA = nextFormat
+})}
+{@render operandField('B', operandB, formatB, (nextValue, nextFormat) => {
+  operandB = nextValue
+  formatB = nextFormat
+})}
 <label class={labelClass}>
   <span class="font-bold">Mode</span>
   <select

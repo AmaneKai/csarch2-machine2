@@ -59,6 +59,8 @@ export const buildPatternData = (
     L: 0,
     e: stored - 127,
     swaps: 0,
+    shiftCounts: [],
+    shiftTotal: 0,
     dirn: -1,
     lz: 0,
     ss: [],

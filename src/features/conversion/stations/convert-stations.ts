@@ -25,6 +25,7 @@ import {
   sup,
   topLabel,
   stopAnimations,
+  textUnits,
   tweenCube,
   withMinus,
 } from './scene-kit'
@@ -115,6 +116,9 @@ export const createConvertStations = (
   plan?: PlanItem[],
 ) => {
   const d = data
+  const trayCells = d.rounded ?? d.trm
+  const shorten = (text: string, limit: number): string =>
+    text.length > limit ? `${text.slice(0, limit - 1)}…` : text
   let layers: Layers
   let measuring = false
   let objects: Record<string, any> = {}
@@ -150,7 +154,7 @@ export const createConvertStations = (
       [palette.frac, '1.5 2', 'fraction · 23 bits'],
     ]
     items.forEach(([fill, dash, text], index) => {
-      const y = originY + index * 16
+      const y = originY + index * Math.max(16, textUnits(10) * 1.2)
       const swatch = create(
         'circle',
         { cx: originX, cy: y, r: 5, fill, stroke: palette.ink, 'stroke-width': 1.6 },
@@ -257,7 +261,9 @@ export const createConvertStations = (
     if (has('norm.shift', position)) mode = 'sh'
     if (has('norm.trim', position) || has('norm.tile', position)) mode = 'tr'
     if (has('frac.pull', position)) mode = 'none'
+    const rounded = d.rounded !== undefined && has('note.3.done', position)
     return {
+      rounded,
       line: has('hex.group', position),
       sign,
       exponent,
@@ -292,8 +298,15 @@ export const createConvertStations = (
   const buildStrip = (state: ReturnType<typeof stateAt>): void => {
     objects.strip = []
     objects.tile = null
+    const trimmed = state.rounded ? trayCells : d.trm
     const cells =
-      state.mode === 'raw' ? d.cells : state.mode === 'sh' ? d.sh : state.mode === 'tr' ? d.trm : []
+      state.mode === 'raw'
+        ? d.cells
+        : state.mode === 'sh'
+          ? d.sh
+          : state.mode === 'tr'
+            ? trimmed
+            : []
     const lead = state.mode === 'sh' || state.mode === 'tr' ? cells.indexOf('1') : -1
     cells.forEach((character, index) => {
       let cube: Cube
@@ -317,7 +330,7 @@ export const createConvertStations = (
         layers.cubes,
         stripPosition(cells.length),
         palette.navy,
-        `×2${sup(d.e)}`,
+        `×2${sup(state.rounded ? d.eFinal : d.e)}`,
         palette.navyText,
       )
       objects.tile.t.setAttribute('font-size', '10')
@@ -347,7 +360,7 @@ export const createConvertStations = (
     if (!measuring) writeView(has('hex.group', position) ? views.wide : views.base)
   }
 
-  const numberText = (): string => (d.sg ? '−' : '+') + d.a
+  const numberText = (): string => (d.sg ? '−' : '+') + shorten(d.a, 14)
 
   // station 1: sign machine. It looks like the other machines on purpose: the number slides in, a
   // lamp on top lights green for plus or orange for minus, and a sign cube pops out of the lamp.
@@ -388,9 +401,12 @@ export const createConvertStations = (
   const rightBelt = { x: 279, y: 112 }
   const machines = (g: Element) => {
     const q = create('g', {}, g)
+    const monoWidthRatio = 0.6
+    const fullTitleWidth = 'doubling machine'.length * monoWidthRatio * textUnits(10)
+    const crowded = fullTitleWidth > rightMachine.x - leftMachine.x - textUnits(10)
     for (const [machine, label, title] of [
-      [leftMachine, '÷2', 'halving machine'],
-      [rightMachine, '×2', 'doubling machine'],
+      [leftMachine, '÷2', crowded ? 'halving' : 'halving machine'],
+      [rightMachine, '×2', crowded ? 'doubling' : 'doubling machine'],
     ] as const) {
       box(q, machine.x, machine.y, 1, 1, 24, palette.navy)
       topLabel(q, machine.x, machine.y - 24, label, palette.navyText, 13)
@@ -419,17 +435,30 @@ export const createConvertStations = (
     note(q, rightBelt.x + 30, 170, 'digits')
     return q
   }
+  const pillTextLimit = 18
+  const shortOperandLimit = 5
+  const sumText = (left: string, operator: string, right: string, tail = ''): string => {
+    const full = `${left} ${operator} ${right}${tail}`
+    if (full.length <= pillTextLimit) return full
+    return `${shorten(left, shortOperandLimit)} ${operator} ${shorten(right, shortOperandLimit)}${tail}`
+  }
   const halvingText = (step: ConvertData['hv'][number]): string =>
-    `${step.n} ÷ 2 = ${step.q} r ${step.r}`
-  const doublingText = (step: ConvertData['db'][number]): string => `${step.v} × 2 = ${step.p}`
+    step.skipped ? `… ${step.skipped} more …` : sumText(step.n, '÷ 2 =', step.q, ` r ${step.r}`)
+  const doublingText = (step: ConvertData['db'][number]): string =>
+    step.skipped ? `… ${step.skipped} more …` : sumText(step.v, '× 2 =', step.p)
+  const shownLabel = (labels: string[], empty: string): string => {
+    if (labels.length === 0) return empty
+    if (!measuring) return labels[labels.length - 1]
+    return labels.reduce((longest, label) => (label.length > longest.length ? label : longest))
+  }
   const binaryStage = (g: Element, m: number): void => {
     machines(g)
     const reversed = m >= 3 && needsReverse
     belts(g, reversed)
-    const halvingLabel = d.hv.length ? halvingText(d.hv[d.hv.length - 1]) : 'whole part is 0'
-    const doublingLabel = d.db.length ? doublingText(d.db[d.db.length - 1]) : 'no fraction'
-    objects.pl = pill(g, leftMachine.x, 44, 104, m >= 1 ? halvingLabel : d.w)
-    objects.pr = pill(g, rightMachine.x, 44, 112, m >= 2 ? doublingLabel : d.f)
+    const halvingLabel = shownLabel(d.hv.map(halvingText), 'whole part is 0')
+    const doublingLabel = shownLabel(d.db.map(doublingText), 'no fraction')
+    objects.pl = pill(g, leftMachine.x, 44, 104, m >= 1 ? halvingLabel : shorten(d.w, 12))
+    objects.pr = pill(g, rightMachine.x, 44, 112, m >= 2 ? doublingLabel : shorten(d.f, 12))
     let left = d.hv.length ? d.hv.map((step) => String(step.r)) : ['0']
     if (m >= 3) left = left.slice().reverse()
     objects.lc = []
@@ -532,7 +561,7 @@ export const createConvertStations = (
   const trayOrigin = { x: 70, y: 98 }
   const tray = (g: Element) => {
     const q = create('g', {}, g)
-    slabRow(q, trayOrigin.x, trayOrigin.y, 0, d.trm.length - 1, 0.55)
+    slabRow(q, trayOrigin.x, trayOrigin.y, 0, trayCells.length - 1, 0.55)
     note(q, trayOrigin.x, 12, 'hide-the-1 press')
     return q
   }
@@ -548,7 +577,7 @@ export const createConvertStations = (
       g,
       iso(trayOrigin.x, trayOrigin.y, index, 0),
       color,
-      d.trm[index],
+      trayCells[index],
       index === 0 ? palette.navyText : palette.ink,
     )
     showCube(cube)
@@ -558,7 +587,7 @@ export const createConvertStations = (
   const fractionStage = (g: Element, m: number): void => {
     objects.trayGroup = tray(g)
     objects.tc = []
-    for (let index = 0; index < d.trm.length; index += 1)
+    for (let index = 0; index < trayCells.length; index += 1)
       if (m === 0 || index >= 2) objects.tc[index] = trayCube(g, index)
     objects.press = press(g)
   }
@@ -770,8 +799,8 @@ export const createConvertStations = (
           run: () => {
             intro(machines(objects.g), 500, 0)
             intro(belts(objects.g), 500, 120)
-            objects.pl = pill(objects.g, leftMachine.x, 44, 104, d.w)
-            objects.pr = pill(objects.g, rightMachine.x, 44, 112, d.f)
+            objects.pl = pill(objects.g, leftMachine.x, 44, 104, shorten(d.w, 12))
+            objects.pr = pill(objects.g, rightMachine.x, 44, 112, shorten(d.f, 12))
             intro(objects.pl.g, 500, 240)
             intro(objects.pr.g, 500, 240)
           },
@@ -787,14 +816,14 @@ export const createConvertStations = (
           run: () => {
             if (!d.hv.length) {
               later(() => {
-                objects.pl.t.textContent = 'whole part is 0'
+                objects.pl.write('whole part is 0')
                 emit(leftMachine, leftBelt, 0, '0')
               }, 0)
               return
             }
             d.hv.forEach((step, k) => {
               later(() => {
-                objects.pl.t.textContent = halvingText(step)
+                objects.pl.write(halvingText(step))
                 emit(leftMachine, leftBelt, k, String(step.r))
               }, k * 650)
             })
@@ -811,7 +840,7 @@ export const createConvertStations = (
           run: () => {
             d.db.forEach((step, k) => {
               later(() => {
-                objects.pr.t.textContent = doublingText(step)
+                objects.pr.write(doublingText(step))
                 emit(rightMachine, rightBelt, k, String(step.d))
               }, k * 650)
             })
@@ -891,7 +920,7 @@ export const createConvertStations = (
               layers.fly.appendChild(cube.g)
               arc(
                 cube,
-                stripPosition(wholeCount + 1 + k),
+                stripPosition(Math.min(wholeCount + 1 + k, d.cells.length - 1)),
                 750,
                 (wholeCount + 1 + k) * 150,
                 22 + k * 6,
@@ -940,7 +969,7 @@ export const createConvertStations = (
         to: 1 + shiftRows,
         duration: d.swaps * 750 + 800,
         stage: (g) => {
-          objects.mg = shiftMachine(g, d.swaps)
+          objects.mg = shiftMachine(g, d.shiftTotal)
         },
         run: () => {
           const current = (objects.strip as Cube[]).slice()
@@ -971,7 +1000,7 @@ export const createConvertStations = (
                 later(() => {
                   for (const cube of settled) cube.g.parentNode?.appendChild(cube.g)
                 }, 620)
-                objects.pc.t.textContent = `shifts: ${step + 1}`
+                objects.pc.write(`shifts: ${d.shiftCounts[step]}`)
               },
               300 + step * 750,
             )
@@ -993,7 +1022,7 @@ export const createConvertStations = (
         to: 2 + shiftRows,
         duration: 1100,
         stage: (g) => {
-          objects.mg = shiftMachine(g, d.swaps)
+          objects.mg = shiftMachine(g, d.shiftTotal)
         },
         run: () => {
           ;(objects.strip as Cube[]).forEach((cube, index) => {
@@ -1106,7 +1135,7 @@ export const createConvertStations = (
             applyCube(cube)
             tweenCube(cube, { x: 80, y: 70, op: 1 }, 500, 0, 'easeOutBounce')
             later(() => {
-              objects.pad.t.textContent = `${withMinus(d.eFinal)} + 127 = ${d.E}`
+              objects.pad.write(`${withMinus(d.eFinal)} + 127 = ${d.E}`)
               tweenCube(cube, { x: 80, y: 78, op: 0 }, 350, 0, 'linear')
             }, 750)
           },
@@ -1143,7 +1172,7 @@ export const createConvertStations = (
             d.tests.forEach((test, index) => {
               later(
                 () => {
-                  objects.pl2.t.textContent = `left ${test.rem}${test.fit ? ' ≥ ' : ' < '}${test.pv}`
+                  objects.pl2.write(`left ${test.rem}${test.fit ? ' ≥ ' : ' < '}${test.pv}`)
                   flip(objects.pc[index], String(test.bit), 0, palette.exp)
                 },
                 900 + index * 520,
@@ -1151,7 +1180,7 @@ export const createConvertStations = (
             })
             later(
               () => {
-                objects.pl2.t.textContent = 'left 0'
+                objects.pl2.write('left 0')
               },
               900 + 8 * 520,
             )
@@ -1190,7 +1219,7 @@ export const createConvertStations = (
         ['Padding', 'zeros added so the fraction has 23 digits.'],
       ],
       rows: [
-        `normal form = ${d.trm.join('')} × 2${sup(d.e)}`,
+        `normal form = ${trayCells.join('')} × 2${sup(d.eFinal)}`,
         `hide the leading 1 and the point → keep ${d.fd || '—'}`,
         `copy the ${keptCount} kept digits into the fraction, from the left`,
         `pad with zeros to 23 digits → ${d.frac}`,
@@ -1201,17 +1230,17 @@ export const createConvertStations = (
           id: 'frac.pull',
           caption: 'The digits move from the strip to the hide-the-1 press.',
           to: 1,
-          duration: 800 + d.trm.length * 110 + 300,
+          duration: 800 + trayCells.length * 110 + 300,
           stage: (g) => fractionStage(g, 0),
           run: () => {
             const stripGroup = layers.fixed.querySelector('[data-strip]')
-            if (stripGroup) fadeOut(stripGroup, 500, 400 + d.trm.length * 110)
+            if (stripGroup) fadeOut(stripGroup, 500, 400 + trayCells.length * 110)
             intro(tray(objects.g), 500, 0)
             objects.press = press(objects.g)
             intro(objects.press, 500, 200)
             if (!objects.strip || objects.strip.length === 0) {
               // Special-value lessons have no strip: the pattern digits drop in from above the tray.
-              objects.strip = d.trm.map((character, index) => {
+              objects.strip = trayCells.map((character, index) => {
                 const color =
                   index === 0 ? palette.navy : index === 1 ? palette.highlight : palette.frac
                 const spot = iso(trayOrigin.x, trayOrigin.y, index, -2.5)
@@ -1228,7 +1257,7 @@ export const createConvertStations = (
                 return cube
               })
             }
-            d.trm.forEach((_character, index) => {
+            trayCells.forEach((_character, index) => {
               const cube = objects.strip[index] as Cube
               layers.fly.appendChild(cube.g)
               arc(
@@ -1283,10 +1312,12 @@ export const createConvertStations = (
           duration: 900 + keptCount * 110,
           stage: () => {},
           run: () => {
-            for (let index = 2; index < d.trm.length; index += 1) {
+            for (let index = 2; index < trayCells.length; index += 1) {
               const cube = objects.tc[index] as Cube
-              // The "…" cube stands for digits that are not drawn; they land with the padding.
-              if (d.trm[index] === '…') continue
+              if (index - 2 >= keptCount) {
+                fadeOut(cube.g, 300, 0)
+                continue
+              }
               layers.fly.appendChild(cube.g)
               arc(
                 cube,

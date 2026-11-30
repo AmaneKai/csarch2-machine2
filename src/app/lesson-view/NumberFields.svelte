@@ -1,8 +1,14 @@
 <script lang="ts">
-import { ArithmeticFields, parseArithmeticQuery } from '../../features/arithmetic'
+import {
+  ArithmeticFields,
+  operandFormatOf,
+  parseArithmeticQuery,
+  toOperandText,
+} from '../../features/arithmetic'
 import { ConversionFields, parseConvertQuery } from '../../features/conversion'
 import { parseRoundingQuery, RoundingFields } from '../../features/rounding'
 import { normalizeFloatText } from '../../shared/lib/text'
+import type { OperandFormat } from '../../shared/lib/validation'
 import type { LessonMeta } from '../model'
 
 type Props = {
@@ -17,6 +23,8 @@ let draftMode = $state('nearest')
 let draftDigits = $state('2')
 let draftA = $state('')
 let draftB = $state('')
+let draftFormatA = $state<OperandFormat>('decimal')
+let draftFormatB = $state<OperandFormat>('decimal')
 
 $effect.pre(() => {
   if (meta.kind === 'convert') {
@@ -31,6 +39,8 @@ $effect.pre(() => {
     const parsed = parseArithmeticQuery(params, meta.defaults)
     draftA = parsed.a
     draftB = parsed.b
+    draftFormatA = operandFormatOf(parsed.a)
+    draftFormatB = operandFormatOf(parsed.b)
     draftMode = parsed.mode
   }
 })
@@ -39,6 +49,7 @@ $effect.pre(() => {
 const applyChoice = (event: Event): void => {
   const target = event.target
   if (!(target instanceof HTMLSelectElement) || meta.id === 'convert/special') return
+  if (target.hasAttribute('data-waits-for-submit')) return
   target.form?.requestSubmit()
 }
 // Focusing a number selects it, so typing replaces the old value instead of appending to it.
@@ -63,8 +74,8 @@ const submit = (event: SubmitEvent): void => {
     draftValue = normalizeFloatText(draftValue)
     onupdate({ value: draftValue, digits: draftDigits.trim() })
   } else if (meta.kind === 'arithmetic') {
-    draftA = normalizeFloatText(draftA)
-    draftB = normalizeFloatText(draftB)
+    draftA = toOperandText(draftA, draftFormatA)
+    draftB = toOperandText(draftB, draftFormatB)
     onupdate({ a: draftA, b: draftB, mode: draftMode })
   }
 }
@@ -90,7 +101,13 @@ const submit = (event: SubmitEvent): void => {
     {:else if meta.kind === 'rounding'}
       <RoundingFields bind:value={draftValue} bind:digits={draftDigits} />
     {:else if meta.kind === 'arithmetic'}
-      <ArithmeticFields bind:operandA={draftA} bind:operandB={draftB} bind:mode={draftMode} />
+      <ArithmeticFields
+        bind:operandA={draftA}
+        bind:operandB={draftB}
+        bind:formatA={draftFormatA}
+        bind:formatB={draftFormatB}
+        bind:mode={draftMode}
+      />
     {/if}
     <button
       type="submit"

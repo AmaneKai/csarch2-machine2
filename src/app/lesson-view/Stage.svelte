@@ -300,7 +300,9 @@ const handleUpdate = (nextParams: Record<string, string>): void => {
         </span>
       </span>
       {#key move.caption}
-        <p class="m-0 text-xs leading-[1.35] text-ink" use:captionFade>{move.caption}</p>
+        <p class="m-0 text-xs leading-[1.35] text-ink wrap-anywhere" use:captionFade>
+          {move.caption}
+        </p>
       {/key}
     </div>
 

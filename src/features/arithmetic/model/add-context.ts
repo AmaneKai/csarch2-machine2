@@ -23,6 +23,7 @@ import {
   operandOf,
   roundShiftedOperand,
 } from './arithmetic-values'
+import { operandFormatOf } from './operand-format'
 
 const minimumNormalExponent = -126
 
@@ -59,7 +60,7 @@ export type AddClassification =
   | { kind: 'zero'; context: ZeroContext }
 
 export const operandInputOf = (text: string): OperandInput => ({
-  format: /^\s*0x/i.test(text) ? 'hex' : 'decimal',
+  format: operandFormatOf(text),
   text: text.trim(),
 })
 
