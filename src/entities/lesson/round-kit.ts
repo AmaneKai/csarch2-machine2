@@ -1,3 +1,4 @@
+// Shared moves and wording for showing a rounding decision, used by the conversion, rounding and arithmetic lessons.
 import { type MoveLog, row, significantDigitLimit } from '../../shared/lib/lesson'
 import { type EncodeResult, exponentBias, toBinaryField } from '../ieee754'
 import { modeLabels } from './mode-labels'

@@ -1,4 +1,5 @@
 <script lang="ts">
+// Row of chips showing the running sign, exponent, fraction and hex values; a chip pulses when it changes.
 import type { ChipDefinition } from '../../shared/lib/lesson'
 
 type Props = {

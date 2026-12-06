@@ -1,3 +1,4 @@
+// The example cases for Arithmetic: normal, special and edge inputs, shown on the Test cases page.
 import type { ArithmeticOperation, RoundingMode } from '../../../entities/ieee754'
 
 export type ArithmeticCaseGroup =

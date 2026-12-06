@@ -44,13 +44,6 @@ describe('Test 2 - legacy URLs redirect to the shell lessons [Positive]', () => 
       })
     })
   })
-  describe('Given: the QA hash', () => {
-    describe('When: parseShellRoute reads #/qa', () => {
-      it('Then: it opens the QA playground', () => {
-        expect(parseShellRoute('#/qa')).toEqual({ kind: 'playground' })
-      })
-    })
-  })
   describe('Given: the learning app entry routes', () => {
     describe('When: parseShellRoute reads them', () => {
       it('Then: they redirect to the default decimal lesson', () => {

@@ -1,3 +1,4 @@
+// Position and visibility state for the 32 register cubes as bits are placed.
 import { cancel, prefersReducedMotion, scaledDuration, timing, tween } from '../../lib/motion'
 import { assertBitIndex, bitCount, project, slotCoord } from './iso'
 import { planTransition } from './plan'

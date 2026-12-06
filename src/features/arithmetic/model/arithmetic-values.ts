@@ -1,3 +1,5 @@
+// Plain data traces of the arithmetic (alignment, sum, normalize, partial products) used to draw the lessons.
+// They are cross-checked against the engine in `entities/ieee754`.
 import {
   type DecodedBinary32,
   type RemainderClass,
@@ -62,6 +64,7 @@ export const operandOf = (label: OperandLabel, decoded: DecodedBinary32): Magnit
   }
 }
 
+// Orders the operands by exponent and works out the right shift for the smaller one.
 export const alignTrace = (a: Magnitude, b: Magnitude): AlignTrace => {
   const [high, low] = a.exponent >= b.exponent ? [a, b] : [b, a]
   const shift = high.exponent - low.exponent
@@ -158,6 +161,7 @@ const orderedOperands = (trace: AlignTrace) => {
   }
 }
 
+// Adds or subtracts the aligned significands. Different signs subtract the smaller magnitude from the larger.
 export const addTrace = (trace: AlignTrace): AddTrace => {
   const ordered = orderedOperands(trace)
   const columns = trace.width + 1
@@ -244,6 +248,7 @@ export type MultiplyTrace = {
   places: number
 }
 
+// Shift-and-add multiplication: one shifted copy of A for every 1 bit of B.
 export const multiplyTrace = (a: Magnitude, b: Magnitude): MultiplyTrace => {
   const partials: PartialRow[] = Array.from({ length: significandBits }, (_, position) => {
     const bit = Number((b.significand >> BigInt(position)) & 1n) as 0 | 1

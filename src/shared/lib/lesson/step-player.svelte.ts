@@ -1,3 +1,4 @@
+// Plays a lesson: tracks the current step, advances move by move and respects reduced-motion.
 import { prefersReducedMotion, timing } from '../motion'
 import { assertValidLesson } from './lesson-contract'
 import { bitFieldChips, type Lesson, type LessonOptions } from './lesson-types'

@@ -1,4 +1,5 @@
 <script lang="ts">
+// Place-value cells that light up as each power of two is tested.
 import type { PlaceCell } from '../../lib/lesson'
 import { popIn } from '../../lib/motion'
 

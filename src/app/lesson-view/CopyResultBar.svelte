@@ -1,4 +1,5 @@
 <script lang="ts">
+// Buttons that copy the result as spaced binary, hexadecimal or decimal.
 import Check from '@lucide/svelte/icons/check'
 import Copy from '@lucide/svelte/icons/copy'
 import type { CopyableResult } from './resolve-lesson'

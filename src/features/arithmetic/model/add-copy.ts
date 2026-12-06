@@ -1,3 +1,4 @@
+// Lesson text for the addition steps, with {placeholders} filled from the computed values.
 import { modeLabels } from '../../../entities/lesson'
 import { fillTemplate } from '../../../shared/lib/lesson'
 
@@ -118,6 +119,7 @@ export const addCopy = {
   },
 } as const
 
+// Replaces each {name} in a template with its value.
 export const fillAdd = (template: string, values: AddCopyValues): string =>
   fillTemplate(template, {
     low: values.low,

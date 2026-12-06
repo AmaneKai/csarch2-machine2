@@ -1,3 +1,4 @@
+// Building blocks for lesson steps: working rows, a move log that records each animation, and the exponent, fraction and result moves.
 import { exponentTests } from './binary-tape-data'
 import type { Move, RowItem, Step, WorkItem } from './lesson-types'
 import type { TapeRef } from './tape'
@@ -25,6 +26,7 @@ export const chipListOf = (chips: NamedChips): string[] => [
   chips.hex,
 ]
 
+// Creates a move log: each call records one animation move with its rows, chips and boards.
 export const createLog = (
   placed: number,
   chips: NamedChips,
@@ -73,6 +75,7 @@ const placeCells = (tests: ReturnType<typeof exponentTests>, tested: number) =>
     return { weight: test.place, bit, state: test.bit === 1 ? 'on' : 'off' }
   })
 
+// Moves that test powers of two one by one to build the exponent bits.
 export const addExponentTests = (
   log: MoveLog,
   stored: number,
@@ -101,6 +104,7 @@ export const addExponentTests = (
   if (litSum !== stored) throw new Error('Internal error: exponent tests do not add up.')
 }
 
+// Moves that copy the fraction bits into the register, 23 in all.
 export const addFractionMoves = (
   log: MoveLog,
   options: {
@@ -157,6 +161,7 @@ const nibblesOf = (bits: string, revealed: boolean): WorkItem => ({
   }),
 })
 
+// Moves that group the finished bits into nibbles and read them as hexadecimal.
 export const addResultMoves = (
   log: MoveLog,
   options: { bits: string; hex: string; chips: NamedChips; placed?: number },

@@ -1,4 +1,5 @@
 <script lang="ts">
+// Inputs for the conversion lessons: the value and the rounding mode.
 import { normalizeFloatText } from '../../../shared/lib/text'
 import { conversionModeOptions } from '../model/convert-dispatch'
 

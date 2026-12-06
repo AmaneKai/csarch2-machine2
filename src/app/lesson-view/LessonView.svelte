@@ -1,4 +1,5 @@
 <script lang="ts">
+// Lesson page: builds the lesson from the URL, plays its steps and lays out the stage, guide and input fields.
 import { onDestroy, untrack } from 'svelte'
 import { BitStrips } from '../../features/arithmetic'
 import {

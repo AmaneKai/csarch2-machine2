@@ -1,4 +1,5 @@
 <script lang="ts">
+// Slider for the animation speed.
 import {
   getAnimationSpeed,
   maximumAnimationSpeed,

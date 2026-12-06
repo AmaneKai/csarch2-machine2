@@ -1,4 +1,5 @@
 <script lang="ts">
+// Lesson list grouped by folder, with progress counts.
 import Check from '@lucide/svelte/icons/check'
 import ChevronRight from '@lucide/svelte/icons/chevron-right'
 import { cubicOut } from 'svelte/easing'

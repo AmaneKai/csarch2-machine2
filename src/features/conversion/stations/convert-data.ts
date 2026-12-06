@@ -1,3 +1,4 @@
+// The numbers shown at each conversion station, taken from the exact engine.
 import { decimalText, decimalTextWithPoint, exponentTests } from '../../../shared/lib/lesson'
 import { classifyConvertInput } from '../model/convert-context'
 import type { PlanItem } from './convert-stations'

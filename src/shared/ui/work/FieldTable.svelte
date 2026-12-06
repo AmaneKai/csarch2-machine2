@@ -1,4 +1,5 @@
 <script lang="ts">
+// Table of how the exponent and fraction fields encode each kind of value.
 import { type FieldRowId, fieldRows, fieldTableColumns } from '../../lib/lesson'
 
 type Props = { active: FieldRowId | null; secondary?: FieldRowId | null; isNew: boolean }

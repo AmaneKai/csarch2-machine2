@@ -1,3 +1,4 @@
+// Detects whether operand text is decimal or IEEE hexadecimal and strips an optional 0x prefix.
 import type { OperandFormat } from '../../../shared/lib/validation'
 import { normalizeFloatText } from '../../../shared/lib/text'
 

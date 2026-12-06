@@ -76,6 +76,7 @@ function describeOperand(
   }
 }
 
+// Reads one operand from decimal (rounded to binary32 first) or from 8 hex digits (used as is).
 function readOperand(
   label: OperandLabel,
   input: OperandInput,
@@ -114,6 +115,9 @@ function computeFinite(
   return multiplyFinite(left.decoded, right.decoded, mode)
 }
 
+// Entry point for addition and multiplication.
+// Order: validate, read both operands, handle special cases (NaN, Infinity, zero), otherwise compute the finite result.
+// Every stage appends its explanation to the step list shown to the user.
 export function arithmetic(
   a: OperandInput,
   b: OperandInput,

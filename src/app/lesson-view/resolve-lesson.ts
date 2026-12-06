@@ -1,3 +1,4 @@
+// Turns a lesson's meta and URL query into a ready lesson, or an error to show.
 import { parseArithmeticQuery, resolveArithmeticLesson } from '../../features/arithmetic'
 import {
   convertLessonSlugFor,

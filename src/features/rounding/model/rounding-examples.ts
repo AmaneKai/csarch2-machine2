@@ -1,3 +1,4 @@
+// The example cases for Rounding, shown on the Test cases page.
 import type { DigitCountMode, NumberFormat, RoundingMode } from '../../../entities/ieee754'
 
 export type RoundingExampleCase = {

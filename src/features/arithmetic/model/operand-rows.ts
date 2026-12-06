@@ -1,3 +1,4 @@
+// Rows that decode an operand into sign, exponent and fraction for display.
 import { type ConvertedOperand, toBinaryField } from '../../../entities/ieee754'
 import { row, type WorkItem } from '../../../shared/lib/lesson'
 import { superscript } from '../../../shared/lib/text'

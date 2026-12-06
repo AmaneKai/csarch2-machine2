@@ -18,6 +18,7 @@ export interface StepTable {
   rows: string[][]
 }
 
+// An exact value: sign plus numerator/denominator, so no precision is lost before rounding.
 export interface ExactRational {
   negative: boolean
   numerator: bigint
@@ -29,6 +30,7 @@ export type ParsedDecimal =
   | { kind: 'infinity'; negative: boolean }
   | { kind: 'nan' }
 
+// Where the dropped part sits relative to half of the last kept bit. Decides every rounding mode.
 export type RemainderClass = 'exact' | 'below-half' | 'half' | 'above-half'
 
 export type Binary32Class = 'normal' | 'subnormal' | 'zero' | 'inf' | 'nan'
@@ -43,6 +45,7 @@ export interface DecodedBinary32 {
   unbiasedExponent: number
 }
 
+// IEEE 754 exception flags raised while rounding.
 export interface RoundingFlags {
   overflow: boolean
   underflow: boolean

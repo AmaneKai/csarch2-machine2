@@ -45,6 +45,7 @@ interface DroppedBits {
   truncated: boolean
 }
 
+// Quiet NaN used for every NaN result: exponent all ones, top fraction bit set (0x7FC00000).
 export function quietNaN(): number {
   return composeBits(0, maximumExponentField, quietNanFraction)
 }
@@ -53,6 +54,12 @@ export function infinityWithSign(sign: 0 | 1): number {
   return composeBits(sign, maximumExponentField, 0)
 }
 
+// Core conversion: rounds an exact non-negative fraction to the nearest binary32 per the mode, in one rounding.
+// 1. Find e with 2^e <= value < 2^(e+1) (the normalization exponent).
+// 2. Choose the weight of the last kept bit: 2^(e-23) for normals, fixed 2^-149 for subnormals.
+// 3. Divide by that weight and round the quotient with the mode.
+// 4. Handle a carry out of 24 bits, underflow to zero, subnormals and overflow.
+// 5. Pack sign, exponent field and fraction.
 export function roundToSingle(
   sign: 0 | 1,
   numerator: bigint,
@@ -93,6 +100,7 @@ export function roundToSingle(
     finish(bits, details, flags, [...explanationSteps, buildPackStep(bits, outcome)])
 
   const inexact = rounding.remainderClass !== 'exact'
+  // Rounding 1.111...1 up gives 10.000...0: shift back one place and raise the exponent.
   const carriedOut = rounding.chosen === 1n << BigInt(significandBitCount)
   const significand = carriedOut ? rounding.chosen >> 1n : rounding.chosen
   const packedExponent = carriedOut ? quantumExponent + 1 : quantumExponent
@@ -115,6 +123,7 @@ export function roundToSingle(
   return finalize(composeBits(sign, exponentField, fraction), flags, outcome)
 }
 
+// Overflow result: round-to-nearest and rounding toward the sign's direction give Infinity; the others give the largest finite value.
 function overflowBits(sign: 0 | 1, mode: RoundingMode): number {
   const negative = sign === 1
   const awayFromZero =
@@ -169,6 +178,7 @@ function exactZero(sign: 0 | 1, mode: RoundingMode): EncodeResult {
   return finish(bits, untouchedDetails(mode, keptBits), noFlags, [step])
 }
 
+// Binary digits of remainder/divisor, used to show the dropped bits. Truncated after the limit.
 function binaryExpansion(remainder: bigint, divisor: bigint, limit: number): DroppedBits {
   let current = remainder
   let bits = ''
@@ -272,6 +282,7 @@ function buildPackStep(bits: number, outcome: string): Step {
   }
 }
 
+// Encoding for NaN and Infinity: fixed bit patterns that are never rounded.
 export function specialValueResult(bits: number, mode: RoundingMode): EncodeResult {
   assertRoundingMode(mode)
   const decoded = decodeBits(bits)

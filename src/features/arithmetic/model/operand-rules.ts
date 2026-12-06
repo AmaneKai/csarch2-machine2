@@ -1,3 +1,4 @@
+// Tables of the special-value rules for addition and multiplication, and which row applies to a pair of operands.
 import type { DecodedBinary32 } from '../../../entities/ieee754'
 import type { RuleRow } from '../../../shared/lib/lesson'
 

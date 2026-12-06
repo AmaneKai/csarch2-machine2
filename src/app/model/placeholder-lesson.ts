@@ -1,3 +1,4 @@
+// Static sample lesson used for the reference tour of the 32-bit register.
 import { applyExponentLabels, type Lesson, type WorkItem } from '../../shared/lib/lesson'
 
 const row = (text: string, result = false): WorkItem => ({ kind: 'row', text, result })

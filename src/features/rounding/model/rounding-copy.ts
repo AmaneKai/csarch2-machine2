@@ -1,3 +1,4 @@
+// Lesson text for the rounding steps and the display names of the four methods.
 export const roundingCopy = {
   digits: {
     title: 'Split into kept and dropped digits',

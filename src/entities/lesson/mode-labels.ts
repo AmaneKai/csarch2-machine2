@@ -1,3 +1,4 @@
+// Display names of the four rounding modes.
 import type { RoundingMode } from '../ieee754'
 
 export const modeLabels: Record<RoundingMode, string> = {

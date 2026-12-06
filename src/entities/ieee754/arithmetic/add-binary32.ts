@@ -34,6 +34,7 @@ function readMagnitude(label: 'A' | 'B', decoded: DecodedBinary32): Magnitude {
   return { label, negative: decoded.sign === 1, significand, exponent }
 }
 
+// Aligns the exponents: the operand with the smaller exponent is shifted right so both share one grid.
 function align(left: Magnitude, right: Magnitude): Alignment {
   const [high, low] = left.exponent >= right.exponent ? [left, right] : [right, left]
   const shift = high.exponent - low.exponent
@@ -48,6 +49,8 @@ function align(left: Magnitude, right: Magnitude): Alignment {
   }
 }
 
+// Same signs add the magnitudes. Different signs subtract the smaller magnitude from the larger,
+// and the result takes the sign of the larger one.
 function combine(alignment: Alignment): Combination {
   const { high, low, highAligned, lowAligned } = alignment
   if (high.negative === low.negative) {
@@ -218,6 +221,8 @@ interface RoundedOperand {
   inexact: boolean
 }
 
+// 'no-grs' method: only 24 bits are kept, so the bits shifted off the smaller operand are rounded away
+// with the mode before adding.
 function roundShiftedOperand(alignment: Alignment, mode: RoundingMode): RoundedOperand {
   const { high, low, shift, width, lowAligned } = alignment
   const rounding = roundQuotient(low.significand, 1n << BigInt(shift), low.negative, mode)
@@ -263,6 +268,8 @@ function roundShiftedOperand(alignment: Alignment, mode: RoundingMode): RoundedO
   }
 }
 
+// Adds two finite values: align, (optionally round the shifted operand), add or subtract, normalize, round once.
+// The 'exact' method keeps every shifted bit; 'no-grs' rounds the shifted operand first.
 export function addFinite(
   left: DecodedBinary32,
   right: DecodedBinary32,

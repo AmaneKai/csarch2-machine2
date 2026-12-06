@@ -1,4 +1,5 @@
 <script lang="ts">
+// Page frame: top bar, sidebar (or drawer on small screens) and the main content area.
 import type { Snippet } from 'svelte'
 import type { ProgressMap } from '../model'
 import Drawer from './Drawer.svelte'

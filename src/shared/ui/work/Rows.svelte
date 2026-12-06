@@ -1,4 +1,5 @@
 <script lang="ts">
+// One line of working text, styled as normal, highlighted or result.
 type Props = {
   text: string
   tone: 'normal' | 'hot' | 'result'

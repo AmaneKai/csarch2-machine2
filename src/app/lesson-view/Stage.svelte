@@ -1,4 +1,5 @@
 <script lang="ts">
+// The visual stage: the 32-bit register or the station scene, plus the working tape for the current step.
 import ChevronLeft from '@lucide/svelte/icons/chevron-left'
 import ChevronRight from '@lucide/svelte/icons/chevron-right'
 import FileText from '@lucide/svelte/icons/file-text'

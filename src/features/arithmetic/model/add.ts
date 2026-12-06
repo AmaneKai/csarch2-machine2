@@ -1,3 +1,4 @@
+// Assembles the full addition lesson from its context: ordered steps, chips (running values) and result.
 import type { RoundingMode } from '../../../entities/ieee754'
 import { buildSpecialResultStep, type PatternContext } from '../../../entities/lesson'
 import {
@@ -134,6 +135,7 @@ const lessonOf = (context: AddContext): AddLesson =>
     exact: context.exact,
   })
 
+// Validates the operands and returns either a lesson, an invalid-input error or a special case.
 export const prepareAddLesson = (
   a: string,
   b: string,

@@ -1,3 +1,4 @@
+// Steps for values at the edges of the range: subnormals, underflow to zero and overflow.
 import type { EncodeResult, RoundingMode } from '../ieee754'
 import {
   addExponentTests,

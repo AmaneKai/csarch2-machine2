@@ -1,4 +1,5 @@
 <script lang="ts">
+// Input fields for the current lesson; validates the entry and writes it back to the URL.
 import {
   ArithmeticFields,
   operandFormatOf,

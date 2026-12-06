@@ -1,3 +1,4 @@
+// Everything a rounding lesson needs: the kept digits, the two neighbors and the exact position between them.
 import {
   type DigitCountMode,
   formatDyadicDecimal,
@@ -116,6 +117,7 @@ const buildTicks = (grid: Grid, exact: boolean): Tick[] => {
   return ticks.sort((first, second) => first.value - second.value)
 }
 
+// Rounds the input at the chosen digit count with all four modes and classifies the outcome.
 export const classifyRoundingInput = (
   input: string,
   digits: number,

@@ -4,10 +4,12 @@ import { fail, type Result, scaleByPower, succeed } from '../shared'
 export const maximumDecimalExponent = 5000
 export const maximumInputLength = 10000
 
+// Accepted decimal text: optional sign, digits with optional point, optional exponent (for example -12.375 or 1e-45).
 const decimalPattern = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/
 const hexadecimalPattern = /^[0-9a-fA-F]{8}$/
 const exponentDigitLimit = 5
 
+// Boundary check shared by all parsers: text type, not empty, not absurdly long.
 function readTrimmedInput(text: string, emptyMessage: string): Result<string> {
   if (typeof text !== 'string') return fail('Input must be text.')
   const trimmed = text.trim()
@@ -18,6 +20,8 @@ function readTrimmedInput(text: string, emptyMessage: string): Result<string> {
   return succeed(trimmed)
 }
 
+// Parses decimal text into an exact fraction. All digits become one integer, then a power of 10 scales it,
+// so 0.1 is held as 1/10 and nothing is rounded here.
 export function parseDecimal(text: string): Result<ParsedDecimal> {
   const input = readTrimmedInput(text, 'Input is empty. Enter a decimal number.')
   if (!input.ok) return input
@@ -57,6 +61,7 @@ function parseSpecialWord(text: string): ParsedDecimal | null {
   return null
 }
 
+// Rejects exponents beyond the limit before computing 10^exponent, which would otherwise exhaust memory.
 function parseExponent(exponentText: string): Result<number> {
   const significantDigits = exponentText.replace(/^[+-]/, '').replace(/^0+/, '').length
   const exponent = significantDigits > exponentDigitLimit ? Infinity : Number(exponentText)
@@ -68,6 +73,7 @@ function parseExponent(exponentText: string): Result<number> {
   return succeed(exponent)
 }
 
+// Parses exactly 8 hex digits (optional 0x prefix) into a 32-bit pattern.
 export function parseHex32(text: string): Result<number> {
   const input = readTrimmedInput(text, 'Hex input is empty. Enter exactly 8 hex digits.')
   if (!input.ok) return input
@@ -82,8 +88,10 @@ export function parseHex32(text: string): Result<number> {
   return succeed(Number.parseInt(digits, 16))
 }
 
+// Accepted binary text: sign, 0/1 digits with optional point, optional x2^exponent suffix (for example 1.101x2^3).
 const binaryPattern = /^([+-]?)([01]*)(?:\.([01]*))?(?:\s*[xX*\u00d7]\s*2\^([+-]?\d+))?$/
 
+// Parses a binary number into an exact fraction, the same way parseDecimal does with base 2.
 export function parseBinaryNumber(text: string): Result<ExactRational> {
   const input = readTrimmedInput(text, 'Input is empty. Enter a binary number.')
   if (!input.ok) return input

@@ -7,16 +7,16 @@ in `docs/testcases.md` by `bun run testcases:md`.
 
 ## 1. General directions and required outputs
 
-| Requirement                          | How it is met                                                                | Tests               | Status  |
-| :----------------------------------- | :--------------------------------------------------------------------------- | :------------------ | :------ |
-| Web-based app with a GUI             | Svelte 5 single-page app, hash routes for each function, `#/qa` for raw runs | Shell routing tests | met     |
-| Source code in GitHub                | Repository `AmaneKai/csarch2-machine2`                                       | none needed         | met     |
-| (a) Screenshots of all test cases    | Not in the repository. `#/cases` and `#/qa` can reproduce every catalog case | none                | missing |
-| (b) Video, 5 to 8 minutes, in README | README says `TBD`                                                            | none                | missing |
-| (c) Source code "well commented"     | The code has no comments by team decision and relies on descriptive names    | none                | partial |
-| (d) Deployment link in "Website"     | Repository Website field and README both show the Vercel URL                 | none                | met     |
-| (e) Live demo                        | Not applicable until scheduled                                               | none                | missing |
-| Analysis write-up                    | The specification defines it only for the cache machines, not Machine 2      | none                | met     |
+| Requirement                          | How it is met                                                             | Tests               | Status  |
+| :----------------------------------- | :------------------------------------------------------------------------ | :------------------ | :------ |
+| Web-based app with a GUI             | Svelte 5 single-page app, hash routes for each function                   | Shell routing tests | met     |
+| Source code in GitHub                | Repository `AmaneKai/csarch2-machine2`                                    | none needed         | met     |
+| (a) Screenshots of all test cases    | Not in the repository. `#/cases` can reproduce every catalog case         | none                | missing |
+| (b) Video, 5 to 8 minutes, in README | README says `TBD`                                                         | none                | missing |
+| (c) Source code "well commented"     | The code has no comments by team decision and relies on descriptive names | none                | partial |
+| (d) Deployment link in "Website"     | Repository Website field and README both show the Vercel URL              | none                | met     |
+| (e) Live demo                        | Not applicable until scheduled                                            | none                | missing |
+| Analysis write-up                    | The specification defines it only for the cache machines, not Machine 2   | none                | met     |
 
 ## 2. Function 2.1: decimal to binary32
 

@@ -1,3 +1,4 @@
+// Lesson text for the conversion steps.
 import type { RoundingMode } from '../../../entities/ieee754'
 import {
   exponentStepCopy,

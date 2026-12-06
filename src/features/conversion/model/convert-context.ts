@@ -1,3 +1,4 @@
+// Everything a decimal conversion lesson needs, computed once from the ieee754 engine and cross-checked against it.
 import {
   assertRoundingMode,
   type ConversionResult,
@@ -75,6 +76,7 @@ const verifyAgainstCore = (context: ConvertContext): void => {
   crossCheck(context.roundedSignificand.slice(1) === expectedFraction, 'rounded fraction differs')
 }
 
+// Decides whether the input is invalid or a normal conversion.
 export const classifyConvertInput = (input: string, mode: RoundingMode): ConvertClassification => {
   assertRoundingMode(mode)
   const parsed = parseDecimal(input)

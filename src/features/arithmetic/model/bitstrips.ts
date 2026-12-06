@@ -1,3 +1,4 @@
+// Layout helpers for bit-strip boards: long runs of zero columns are collapsed into gaps so wide values fit.
 import type { Board, CarryRow, StripRow } from '../../../shared/lib/lesson'
 
 export type { Board, CarryRow, StripRow }
@@ -36,6 +37,7 @@ const runsOf = (zero: boolean[], protectedColumns: ReadonlySet<number>): GapRun[
   return runs
 }
 
+// Chooses which runs of zero columns to collapse: all very long runs, then the longest of the rest until the board fits.
 export const collapsePlan = (
   zero: boolean[],
   protectedColumns: ReadonlySet<number> = new Set(),

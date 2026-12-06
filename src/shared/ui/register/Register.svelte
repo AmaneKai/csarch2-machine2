@@ -1,4 +1,5 @@
 <script lang="ts">
+// The 32-bit register: 32 cubes on an isometric slab, filled in as the lesson places each bit.
 import Bit from './Bit.svelte'
 import {
   assertBitString,

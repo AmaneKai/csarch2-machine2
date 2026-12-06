@@ -1,4 +1,5 @@
 <script lang="ts">
+// Lesson title, folder and position within the folder.
 import { folderOf, lessonPositionInFolder, type LessonMeta } from '../model'
 
 type Props = {

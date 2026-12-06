@@ -1,4 +1,5 @@
 <script lang="ts">
+// Shared button; renders a link when given an href.
 import ArrowLeft from '@lucide/svelte/icons/arrow-left'
 import ArrowRight from '@lucide/svelte/icons/arrow-right'
 import type { Snippet } from 'svelte'

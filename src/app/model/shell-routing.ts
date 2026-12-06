@@ -13,7 +13,6 @@ export type ShellRoute =
       params: URLSearchParams
     }
   | { kind: 'cases' }
-  | { kind: 'playground' }
   | { kind: 'notfound'; hash: string }
 
 const defaultLessonHref = (): string =>
@@ -54,7 +53,6 @@ export const parseShellRoute = (hash: string): ShellRoute => {
   const [path, query = ''] = hash.replace(/^#/, '').split('?', 2)
   const parameters = new URLSearchParams(query)
 
-  if (path === '/qa') return { kind: 'playground' }
   if (path === '/cases') return { kind: 'cases' }
 
   const redirect = legacyRedirectTable[path]

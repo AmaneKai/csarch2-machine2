@@ -1,4 +1,5 @@
 <script lang="ts">
+// Checklist of what the lesson teaches, ticked off as the steps advance.
 import Check from '@lucide/svelte/icons/check'
 
 type Props = {

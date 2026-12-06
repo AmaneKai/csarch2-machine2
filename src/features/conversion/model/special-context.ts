@@ -1,3 +1,4 @@
+// Classifies inputs that need special handling (zero, subnormal, underflow, overflow, Infinity, NaN) and prepares their lesson data.
 import {
   assertRoundingMode,
   type ConversionResult,

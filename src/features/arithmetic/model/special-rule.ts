@@ -1,3 +1,4 @@
+// Lesson for special operands (NaN, Infinity, zero): shows the rule that decides the result instead of doing bit arithmetic.
 import {
   type ArithmeticResult,
   arithmetic,

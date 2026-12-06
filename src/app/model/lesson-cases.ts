@@ -1,3 +1,4 @@
+// Builds the Test cases list from every example in the three features.
 import type { DigitCountMode, NumberFormat, RoundingMode } from '../../entities/ieee754'
 import { arithmeticExampleCases, type ArithmeticVariant } from '../../features/arithmetic'
 import { convertExampleCases } from '../../features/conversion'

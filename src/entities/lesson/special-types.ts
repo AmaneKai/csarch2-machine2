@@ -1,3 +1,4 @@
+// Types for the special-value lessons.
 import type { ConversionResult, QuotientRounding, RoundingMode } from '../ieee754'
 
 export type SpecialKind = 'zero' | 'subnormal' | 'underflowToZero' | 'overflow' | 'infinity' | 'nan'

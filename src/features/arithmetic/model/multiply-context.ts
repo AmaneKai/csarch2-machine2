@@ -1,3 +1,4 @@
+// Everything a multiplication lesson needs, computed once from the arithmetic engine and cross-checked against it.
 import {
   type ArithmeticResult,
   arithmetic,

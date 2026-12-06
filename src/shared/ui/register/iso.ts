@@ -1,3 +1,4 @@
+// Isometric geometry for the register: grid slots, projection to screen points, slab outline and edges.
 export type Field = 'sign' | 'exp' | 'frac'
 export type Point = { x: number; y: number }
 export type SlotCoord = { i: number; j: number }
@@ -59,6 +60,7 @@ export const fieldOf = (bit: number): Field => {
   return 'frac'
 }
 
+// Grid position of a bit slot, counted from the sign bit.
 export const slotCoord = (bit: number): SlotCoord => {
   assertBitIndex(bit)
   if (bit === 0) return { i: 0, j: 0 }
@@ -70,6 +72,7 @@ export const slotCoord = (bit: number): SlotCoord => {
   }
 }
 
+// Projects an isometric grid position to a screen point.
 export const project = (i: number, j: number): Point => ({
   x: originX + (i - j) * slotStepX,
   y: originY + (i + j) * slotStepY,

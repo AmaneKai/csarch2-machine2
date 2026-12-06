@@ -1,4 +1,5 @@
 <script lang="ts">
+// Test cases page: lists every example case grouped by topic, each linking to its lesson.
 import ArrowRight from '@lucide/svelte/icons/arrow-right'
 import { caseLabelOf, expectedLabelOf, groupedCases, shellHrefForCase } from '../model'
 

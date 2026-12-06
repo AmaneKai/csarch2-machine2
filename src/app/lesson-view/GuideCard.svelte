@@ -1,4 +1,5 @@
 <script lang="ts">
+// Side card that explains the current step: text, what changed, watch-outs and back/next buttons.
 import ArrowLeft from '@lucide/svelte/icons/arrow-left'
 import ArrowRight from '@lucide/svelte/icons/arrow-right'
 import { untrack } from 'svelte'

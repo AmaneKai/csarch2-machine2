@@ -62,6 +62,7 @@ const reasonText: Record<ChoiceReason, string> = {
   'tie-to-even': 'the result is exactly halfway, so the neighbor with an even last bit wins',
 }
 
+// Builds the explanation step for the final rounding: kept bits, dropped part, both neighbors and why one was chosen.
 export function buildRoundingStep(
   sign: 0 | 1,
   numerator: bigint,

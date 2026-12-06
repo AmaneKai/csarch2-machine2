@@ -1,3 +1,4 @@
+// Assembles the full decimal to binary32 conversion lesson from its context.
 import type { RoundingMode } from '../../../entities/ieee754'
 import {
   applyExponentLabels,

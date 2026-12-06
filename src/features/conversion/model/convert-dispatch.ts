@@ -1,3 +1,4 @@
+// Picks the conversion lesson page (decimal, special or subnormal) for an input and parses its URL query.
 import { type RoundingMode, roundingModes } from '../../../entities/ieee754'
 import { modeLabels } from '../../../entities/lesson'
 import type { Lesson } from '../../../shared/lib/lesson'

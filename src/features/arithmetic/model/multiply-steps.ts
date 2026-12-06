@@ -1,3 +1,4 @@
+// Builds each step of the multiplication lesson: sign, add exponents, multiply significands, normalize.
 import { toBinaryField } from '../../../entities/ieee754'
 import {
   type Board,

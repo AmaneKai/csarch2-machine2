@@ -54,6 +54,7 @@ function isSignallingNan(decoded: DecodedBinary32): boolean {
   return decoded.kind === 'nan' && decoded.fraction < 2 ** (fractionBitCount - 1)
 }
 
+// Any NaN operand gives the quiet NaN. A signalling NaN also raises the invalid flag.
 function propagateNan(left: DecodedBinary32, right: DecodedBinary32): SpecialOutcome {
   const signalling = isSignallingNan(left) || isSignallingNan(right)
   const flags = signalling ? invalidFlags : noArithmeticFlags
@@ -69,6 +70,7 @@ function propagateNan(left: DecodedBinary32, right: DecodedBinary32): SpecialOut
   )
 }
 
+// Special cases for addition, checked before any bit arithmetic: NaN, Infinity, then zero.
 export function findAddSpecialCase(
   left: DecodedBinary32,
   right: DecodedBinary32,
@@ -99,6 +101,7 @@ function addWithInfinity(left: DecodedBinary32, right: DecodedBinary32): Special
   )
 }
 
+// Two zeros: same signs keep the sign; +0 plus -0 is +0, except -0 when rounding down.
 function zeroSumSign(left: DecodedBinary32, right: DecodedBinary32, mode: RoundingMode): 0 | 1 {
   if (left.sign === right.sign) return left.sign
   return zeroSignFor(mode)
@@ -131,6 +134,7 @@ function addWithZero(
   )
 }
 
+// Special cases for multiplication: NaN, then Infinity (Infinity x 0 is invalid), then zero.
 export function findMultiplySpecialCase(
   left: DecodedBinary32,
   right: DecodedBinary32,

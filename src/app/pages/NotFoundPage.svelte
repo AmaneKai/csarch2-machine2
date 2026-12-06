@@ -1,4 +1,5 @@
 <script lang="ts">
+// Shown when the URL hash matches no page; suggests where to go.
 import { Button } from '../../shared/ui'
 import { allLessons, shellLessonHref } from '../model'
 

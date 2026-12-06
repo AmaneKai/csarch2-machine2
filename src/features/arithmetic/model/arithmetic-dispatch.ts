@@ -1,3 +1,4 @@
+// Chooses the right arithmetic lesson (special rule, add or multiply) and parses its URL query.
 import { z } from 'zod'
 import { formatShortestDecimal, type RoundingMode, roundingModes } from '../../../entities/ieee754'
 import { modeLabels } from '../../../entities/lesson'
@@ -27,6 +28,7 @@ export type ArithPreparation =
   | { kind: 'lesson'; lesson: ArithPageLesson }
   | { kind: 'invalid'; error: string }
 
+// Special cases (NaN, Infinity, zero) get the special-rule lesson; everything else gets add or multiply.
 export const prepareArithLesson = (
   a: string,
   b: string,

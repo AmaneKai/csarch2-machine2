@@ -1,4 +1,5 @@
 <script lang="ts">
+// Inputs for the rounding lessons: value, digit count, decimal or binary format and counting mode.
 import { normalizeFloatText } from '../../../shared/lib/text'
 
 type Props = {

@@ -1,4 +1,5 @@
 <script lang="ts">
+// Draws a board of bit-strip rows (operands, carries, sum) as a grid, collapsing long runs of zeros.
 import { onDestroy, untrack } from 'svelte'
 import type { Board, StripRow } from '../../../shared/lib/lesson'
 import { cancel, scaledDuration, timing, tween } from '../../../shared/lib/motion'

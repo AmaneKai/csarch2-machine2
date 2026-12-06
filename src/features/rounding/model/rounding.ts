@@ -1,3 +1,4 @@
+// Assembles the full rounding lesson and parses its URL query.
 import { z } from 'zod'
 import type { DigitCountMode, NumberFormat, RoundingMode } from '../../../entities/ieee754'
 import type { Lesson } from '../../../shared/lib/lesson'

@@ -1,4 +1,5 @@
 <script lang="ts">
+// Collapsible tape of the repeated halving or doubling rows, with copy support.
 import {
   counterText,
   cycleVisible,

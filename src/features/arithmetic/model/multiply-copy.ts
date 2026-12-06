@@ -1,3 +1,4 @@
+// Lesson text for the multiplication steps.
 import { addCopy } from './add-copy'
 
 export const multiplyCopy = {

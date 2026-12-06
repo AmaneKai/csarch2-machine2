@@ -1,4 +1,5 @@
 <script lang="ts">
+// Slide-in lesson menu for small screens.
 import X from '@lucide/svelte/icons/x'
 import type { ProgressMap } from '../model'
 import Sidebar from './Sidebar.svelte'

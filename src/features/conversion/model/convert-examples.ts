@@ -1,3 +1,4 @@
+// The example cases for Convert, shown on the Test cases page.
 import { z } from 'zod'
 import type { RoundingMode } from '../../../entities/ieee754'
 import { roundingModeSchema } from '../../../shared/lib/validation'

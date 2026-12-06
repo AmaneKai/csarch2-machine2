@@ -1,3 +1,4 @@
+// Geometry for the rounding number line: maps values to x positions and spaces tick labels.
 export type TickRole = 'L' | 'R' | 'both' | null
 
 export type Tick = {
@@ -11,6 +12,7 @@ export type Tick = {
 export const lineLeft = 30
 export const lineRight = 370
 
+// Linear interpolation of a value between minimum and maximum onto the pixel range left..right.
 export const positionOf = (
   value: number,
   minimum: number,

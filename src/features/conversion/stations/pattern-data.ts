@@ -1,3 +1,4 @@
+// Maps the special-value and subnormal lessons onto the same stations as the decimal lesson.
 import type { RoundingMode } from '../../../entities/ieee754'
 import { exponentTests } from '../../../shared/lib/lesson'
 import { buildSpecialLesson } from '../model/special'

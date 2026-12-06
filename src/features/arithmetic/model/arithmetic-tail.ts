@@ -1,3 +1,5 @@
+// Steps shared by addition and multiplication after the exact result is known:
+// normal rounding, subnormal shift, overflow, then storing the exponent and fraction.
 import {
   type ArithmeticResult,
   decodeBits,
@@ -62,6 +64,7 @@ export type TailContext = {
   chipExponent?: (exponent: number) => string
 }
 
+// Decides how the result ends: a normal number, a subnormal or an overflow to Infinity/largest finite.
 export const tailKindOf = (encoding: EncodeResult): TailKind => {
   if (encoding.flags.overflow) return 'overflow'
   if (encoding.unbiasedExponent < minimumExponent) return 'subnormal'

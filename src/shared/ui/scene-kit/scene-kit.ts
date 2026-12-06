@@ -112,6 +112,7 @@ export const setLessonPace = (factor: number): void => {
 }
 export const currentTimeScale = (): number => (baseTimeScale * lessonPace) / getAnimationSpeed()
 const reduced = (): boolean => prefersReducedMotion()
+// Scales a duration by the lesson pace and speed setting; zero when reduced motion is on.
 export const duration = (milliseconds: number): number =>
   reduced() ? 1 : Math.max(1, milliseconds)
 
@@ -163,6 +164,7 @@ export const animate = (
   )
 }
 
+// Converts grid coordinates (i, j) to a screen point on the isometric grid.
 export const iso = (originX: number, originY: number, i: number, j: number): Point => ({
   x: originX + (i - j) * 18,
   y: originY + (i + j) * 9,
@@ -212,6 +214,7 @@ export const setCubeColor = (cube: Cube, color: string, ghost: boolean): void =>
   })
 }
 
+// Creates an isometric cube (three shaded faces and a label) as SVG elements.
 export const makeCube = (
   parent: Element,
   slot: Point,
@@ -298,6 +301,7 @@ export const showCube = (cube: Cube): Cube => {
   return cube
 }
 
+// Animates a cube from its current place to another.
 export const tweenCube = (
   cube: Cube,
   to: { x: number; y: number; op?: number },
@@ -325,6 +329,7 @@ export const tweenCube = (
   )
 }
 
+// Animates a cube along a curved path.
 export const arc = (
   cube: Cube,
   to: Point,
@@ -473,6 +478,7 @@ export const box = (
   return g
 }
 
+// Draws a rounded label.
 export const pill = (
   parent: Element,
   centerX: number,
@@ -567,6 +573,7 @@ const superscripts: Record<string, string> = {
   '8': '⁸',
   '9': '⁹',
 }
+// Writes a number as superscript digits for exponents.
 export const sup = (value: number): string =>
   String(value)
     .split('')

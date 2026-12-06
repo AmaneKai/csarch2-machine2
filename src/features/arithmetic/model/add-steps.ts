@@ -1,3 +1,5 @@
+// Builds each step of the addition lesson: operands, align, round operand, add, normalize.
+// Each step is a list of moves that the UI plays back as an animation.
 import { type ArithmeticResult, toBinaryField } from '../../../entities/ieee754'
 import { comparisonText, decisionText, modeLabels } from '../../../entities/lesson'
 import {
@@ -123,6 +125,7 @@ const alignSteps = (shift: number): (number | 'jump')[] => {
   return [1, 2, 3, 'jump', shift]
 }
 
+// Align step: shifts the smaller operand right, one place at a time, until the exponents match.
 export const buildAlignStep = (context: AddBase): StepDraft => {
   const { high, low, shift } = context.align
   const exact = context.method === 'exact'
@@ -198,6 +201,7 @@ export const buildRoundOperandStep = (context: AddBase, rounding: OperandRoundin
   return draftOfAdd(`Round ${label}`, addCopy.roundOperand, context, log.moves)
 }
 
+// Add step: adds or subtracts the aligned significands column by column, right to left, showing carries.
 export const buildAddStep = (context: AddBase): StepDraft => {
   const { add, align } = context
   const log = newLog(context, 0, addChips(context, { exponent: String(align.high.exponent) }))
@@ -239,6 +243,7 @@ const normalizeSteps = (places: number): (number | 'jump')[] => {
   return [1, 2, 3, 'jump', places]
 }
 
+// Normalize step: shifts the sum until exactly one 1 is left of the binary point, adjusting the exponent.
 export const buildNormalizeStep = (context: AddContext): StepDraft => {
   const { normalize, add, align } = context
   const log = newLog(context, 0, addChips(context, { exponent: String(align.high.exponent) }))

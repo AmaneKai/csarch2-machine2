@@ -1,4 +1,5 @@
 <script lang="ts">
+// Renders the working blocks of a step in order and marks the newest ones.
 import type { WorkBlock } from '../../lib/lesson'
 import DigitsRow from './DigitsRow.svelte'
 import FieldTable from './FieldTable.svelte'

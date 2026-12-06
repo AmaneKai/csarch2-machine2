@@ -1,3 +1,5 @@
+// Everything an addition lesson needs, computed once from the arithmetic engine.
+// The lesson never recomputes the math itself; it only reads and displays these values.
 import {
   type ArithmeticResult,
   arithmetic,
@@ -66,6 +68,7 @@ export const operandInputOf = (text: string): OperandInput => ({
   text: text.trim(),
 })
 
+// Safety net: throws if the lesson's own working disagrees with the arithmetic engine.
 const crossCheck = (condition: boolean, message: string): void => {
   if (!condition) throw new Error(`Internal error: ${message}`)
 }
@@ -113,6 +116,7 @@ const verifyAlignAgainstCore = (context: AddBase): void => {
   crossCheck(addValues.resultSign === (add.resultNegative ? 1 : 0), 'the result sign differs')
 }
 
+// Compares every value the lesson shows with the engine's result before the lesson is built.
 const verifyAgainstCore = (context: AddContext): void => {
   const { result, normalize } = context
   verifyAlignAgainstCore(context)
@@ -136,6 +140,8 @@ const resultOwnReason = (result: ArithmeticResult, exponent: number): string | n
   return exponent < minimumNormalExponent ? 'subnormal' : null
 }
 
+// Runs the engine on both operands and decides whether this is an invalid input,
+// a special case (NaN, Infinity, zero) or a normal addition lesson.
 export const classifyAdd = (
   a: string,
   b: string,

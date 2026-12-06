@@ -1,4 +1,5 @@
 <script lang="ts">
+// Small cells showing how many of the 23 fraction bits are filled.
 type Props = { digits: string; filled: number; fresh: number }
 const { digits, filled, fresh }: Props = $props()
 </script>

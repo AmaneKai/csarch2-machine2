@@ -1,3 +1,4 @@
+// Saves completed lessons and recent entries in localStorage, validated with Zod.
 import { z } from 'zod'
 import { allLessons, type FolderMeta } from './catalog'
 
@@ -67,6 +68,7 @@ export const recordRecent = (entry: RecentEntry): RecentEntry[] => {
   return next
 }
 
+// Reads saved progress; resets it if the stored version or shape is wrong.
 export const loadProgress = (): ProgressMap => {
   const parsed = progressMapSchema.safeParse(readStorage(storageKey))
   if (!parsed.success) return {}
@@ -81,6 +83,7 @@ export const saveProgress = (progress: ProgressMap): void => {
   writeStorage(storageKey, progress)
 }
 
+// Returns new progress with the lesson marked done and saves it.
 export const markLessonDone = (progress: ProgressMap, lessonId: string): ProgressMap => {
   if (progress[lessonId]) return progress
   const next: ProgressMap = { ...progress, [lessonId]: true }

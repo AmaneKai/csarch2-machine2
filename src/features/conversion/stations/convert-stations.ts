@@ -1,3 +1,4 @@
+// The animated conversion stations (sign, whole part, fraction, normalize, exponent, hex) drawn as SVG.
 import type { ConvertData } from './convert-data'
 import {
   animate,
@@ -109,6 +110,7 @@ export type PlanItem =
   | 'hex'
   | { note: string; label: string; lines: string[]; broken?: string }
 
+// Creates the stations and returns functions to play, jump to or reset each one.
 export const createConvertStations = (
   svg: SVGSVGElement,
   data: ConvertData,

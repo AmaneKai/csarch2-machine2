@@ -1,5 +1,6 @@
 <script lang="ts">
-import { type Component, tick } from 'svelte'
+// Root component: reads the URL hash, picks the route (lesson, test cases, redirect, not found) and keeps lesson progress.
+import { tick } from 'svelte'
 import { CasesView, LessonView } from './lesson-view'
 import {
   loadProgress,
@@ -19,14 +20,6 @@ const routeIdentityOf = (route: ReturnType<typeof parseShellRoute>): string => {
 }
 
 let shellRoute = $state(readShellRoute())
-let playground = $state<Component | null>(null)
-
-$effect(() => {
-  if (shellRoute.kind !== 'playground' || playground) return
-  void import('./playground/Playground.svelte').then((module) => {
-    playground = module.default
-  })
-})
 let progress = $state<ProgressMap>(loadProgress())
 let lastIdentity = routeIdentityOf(readShellRoute())
 
@@ -66,14 +59,7 @@ const handleComplete = (lessonId: string): void => {
 
 <svelte:window onhashchange={() => (shellRoute = readShellRoute())} />
 
-{#if shellRoute.kind === 'playground'}
-  {#if playground}
-    {@const Playground = playground}
-    <Playground />
-  {:else}
-    <p role="status" class="p-[14px] font-sans text-[13px] text-muted">Loading…</p>
-  {/if}
-{:else if shellRoute.kind === 'cases'}
+{#if shellRoute.kind === 'cases'}
   <AppShell activeTab="cases" activeLessonId={null} {progress}>
     <CasesView />
   </AppShell>

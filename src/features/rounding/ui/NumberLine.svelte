@@ -1,4 +1,5 @@
 <script lang="ts">
+// Number line showing the two neighbors, the midpoint and where the value falls between them.
 import { onDestroy, untrack } from 'svelte'
 import type { RoundingMode } from '../../../entities/ieee754'
 import { cancel, scaledDuration, timing, tween } from '../../../shared/lib/motion'

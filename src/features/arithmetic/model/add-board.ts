@@ -1,8 +1,10 @@
+// Bit-strip boards for the addition lesson: builds the rows (operands, sum) drawn at each step.
 import { toBinaryField } from '../../../entities/ieee754'
 import type { Board, StripRow } from '../../../shared/lib/lesson'
 import type { AddBase, AddContext } from './add-context'
 import type { Magnitude } from './arithmetic-values'
 
+// Both operands are shown as 24-bit significands (hidden bit included).
 const significandWidth = 24
 
 export const signSymbol = (negative: boolean): '+' | '−' => (negative ? '−' : '+')
@@ -31,6 +33,7 @@ const baseBoard = (columns: number): Board => ({
   windowStart: 1,
 })
 
+// Board showing operand A, and operand B shifted right by `shifted` places as the alignment animates.
 export const operandsBoard = (context: AddBase, showB: boolean, shifted = 0): Board => {
   const [a, b] = context.operands
   return {
@@ -69,6 +72,7 @@ const sumRow = (context: AddBase, point: number): StripRow => ({
   offset: 0,
 })
 
+// Board for the add step. `sweep` is how many columns of the sum have been revealed so far.
 export const addBoard = (context: AddBase, sweep: number): Board => ({
   ...gridOperandsBoard(context),
   result: sumRow(context, 1),
@@ -79,6 +83,7 @@ export const addBoard = (context: AddBase, sweep: number): Board => ({
   sweep,
 })
 
+// Board after the sum has been shifted `placesDone` places to put a single 1 before the point.
 export const normalizeBoard = (context: AddContext, placesDone: number): Board => {
   const { normalize } = context
   const sign = normalize.direction === 'right' ? -1 : 1
@@ -94,6 +99,7 @@ export const normalizeBoard = (context: AddContext, placesDone: number): Board =
   }
 }
 
+// Board before and after rounding the sum to 24 bits.
 export const roundedBoard = (context: AddContext, rounded: boolean): Board => {
   const { normalize, roundInfo } = context
   const settled = normalizeBoard(context, normalize.places)

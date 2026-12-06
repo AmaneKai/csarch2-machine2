@@ -6,6 +6,8 @@ export interface NeighborFloats {
   exact: boolean
 }
 
+// Finds the two binary32 values that surround an exact value (lower and upper), or flags it as exactly representable.
+// Chopping gives the neighbor toward zero; adding 1 to the bit pattern gives the next magnitude away from zero.
 export function findNeighborFloats(
   sign: 0 | 1,
   numerator: bigint,

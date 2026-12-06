@@ -1,3 +1,4 @@
+// Lesson text for the special-value steps (zero, subnormal, Infinity, NaN).
 export const signStepCopy = {
   title: 'Is the number positive or negative?',
   paragraphs: [

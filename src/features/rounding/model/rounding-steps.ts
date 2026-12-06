@@ -1,3 +1,4 @@
+// Builds each rounding step: digits, neighbors, middle, one step per method, ties and the comparison table.
 import { type RoundingMode, roundingModes } from '../../../entities/ieee754'
 import {
   type ChipDefinition,
@@ -252,6 +253,7 @@ const lastKeptDigit = (context: RoundingContext, label: 'L' | 'R'): string => {
   return (units % BigInt(context.base)).toString(context.base)
 }
 
+// Round to nearest: pick the closer neighbor; on an exact tie pick the one with an even last digit.
 export const buildNearestStep = (context: RoundingContext): StepDraft => {
   const log = createLog(context)
   const label = neighborLabelOf(context, 'nearest')

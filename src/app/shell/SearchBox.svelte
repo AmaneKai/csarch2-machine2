@@ -1,4 +1,5 @@
 <script lang="ts">
+// Search palette: filters lessons and examples as you type, with keyboard navigation and recent entries.
 import Search from '@lucide/svelte/icons/search'
 import X from '@lucide/svelte/icons/x'
 import { tick } from 'svelte'

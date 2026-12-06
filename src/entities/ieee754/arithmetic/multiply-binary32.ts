@@ -47,6 +47,7 @@ interface PartialProduct {
   runningSum: bigint
 }
 
+// Shift-and-add multiplication: one shifted copy of the multiplicand for every 1 bit of the multiplier.
 function buildPartialProducts(multiplicand: bigint, multiplier: bigint): PartialProduct[] {
   let runningSum = 0n
   return Array.from({ length: significandWidth }, (_unused, position) => {
@@ -129,6 +130,8 @@ function buildNormalizeStep(
   }
 }
 
+// Multiplies two finite values: sign is the XOR, exponents add, the 24-bit significands multiply exactly into 48 bits,
+// then the product is normalized and rounded once.
 export function multiplyFinite(
   left: DecodedBinary32,
   right: DecodedBinary32,

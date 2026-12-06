@@ -1,4 +1,5 @@
 <script lang="ts">
+// Dropdown of preset examples; picking one loads it into the input fields.
 import ChevronDown from '@lucide/svelte/icons/chevron-down'
 import X from '@lucide/svelte/icons/x'
 import { cubicOut } from 'svelte/easing'

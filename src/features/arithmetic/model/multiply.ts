@@ -1,3 +1,4 @@
+// Assembles the full multiplication lesson from its context.
 import type { RoundingMode } from '../../../entities/ieee754'
 import { applyExponentLabels, type Lesson, type StepDraft } from '../../../shared/lib/lesson'
 import { addChipDefinitions } from './add'

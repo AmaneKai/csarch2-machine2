@@ -1,3 +1,4 @@
+<!-- Color key for the sign, exponent and fraction fields. -->
 <ul class="legend" aria-label="Bit field colors">
   <li><span class="swatch sign"></span>sign</li>
   <li><span class="swatch exp"></span>exponent</li>

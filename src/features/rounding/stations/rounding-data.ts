@@ -1,3 +1,4 @@
+// The data the rounding scene shows: kept and dropped digits, neighbors and each method's decision.
 import {
   classifyRoundingInput,
   coordinateOf,

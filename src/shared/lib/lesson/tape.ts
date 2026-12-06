@@ -1,3 +1,4 @@
+// Models the halving and doubling tapes: rows, repeating cycles and what is revealed so far.
 import type { DoublingResult, DoublingRow, HalvingRow } from './binary-tape-data'
 
 export const tapeWindowRows = 6
@@ -19,6 +20,7 @@ export type Tape = {
 
 export type TapeRef = { tape: Tape; index: number; gap?: number }
 
+// Finds a repeating run in the doubling rows, which means the fraction never ends in binary.
 export const detectCycle = (rows: DoublingRow[]): TapeCycle | null => {
   const firstSeen = new Map<string, number>()
   for (let index = 0; index < rows.length; index += 1) {

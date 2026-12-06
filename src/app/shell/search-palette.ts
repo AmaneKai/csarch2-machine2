@@ -1,3 +1,4 @@
+// Builds the sections of search results from lessons, examples and recent entries.
 import {
   allLessons,
   folderDoneCount,

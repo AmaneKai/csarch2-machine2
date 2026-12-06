@@ -1,4 +1,5 @@
 <script lang="ts">
+// The flat slab under the register cubes, with shaded side edges.
 import { type Point, type SideEdge, slabThickness } from './iso'
 
 type Props = { outline: Point[]; sideEdges: SideEdge[] }

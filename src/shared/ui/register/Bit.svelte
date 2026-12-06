@@ -1,4 +1,5 @@
 <script lang="ts">
+// One bit drawn as an isometric cube, colored by its field (sign, exponent or fraction).
 import { type Field, faceFill, fieldColors, fieldOutlines } from './iso'
 
 type Props = {

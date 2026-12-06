@@ -1,3 +1,4 @@
+// Catalog of lessons and folders, plus the example presets shown in the UI.
 import { convertLessonSlugFor } from '../../features/conversion'
 import { type CaseGroup, caseGroups, caseLabelOf, lessonCases } from './lesson-cases'
 

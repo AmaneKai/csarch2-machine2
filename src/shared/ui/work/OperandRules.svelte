@@ -1,4 +1,5 @@
 <script lang="ts">
+// Table of special-value rules (NaN, Infinity, zero) with the matching row highlighted.
 import type { RulesItem } from '../../lib/lesson'
 
 type Props = { item: RulesItem; isNew: boolean }

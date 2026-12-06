@@ -1,4 +1,5 @@
 <script lang="ts">
+// Groups of four bits with their 8-4-2-1 weights, used to read the hex digits.
 import type { Nibble } from '../../lib/lesson'
 import { fieldOf } from '../register'
 

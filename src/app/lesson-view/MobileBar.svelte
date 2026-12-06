@@ -1,4 +1,5 @@
 <script lang="ts">
+// Back/next bar shown on small screens.
 import ArrowLeft from '@lucide/svelte/icons/arrow-left'
 import ArrowRight from '@lucide/svelte/icons/arrow-right'
 

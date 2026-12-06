@@ -1,4 +1,5 @@
 <script lang="ts">
+// Row of digits split into kept and dropped parts, for the rounding steps.
 import type { DigitsItem } from '../../lib/lesson'
 
 type Props = { item: DigitsItem; isNew: boolean }

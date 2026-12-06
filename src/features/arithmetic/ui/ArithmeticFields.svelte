@@ -1,4 +1,5 @@
 <script lang="ts">
+// Inputs for the arithmetic lessons: two operands (decimal or hex), rounding mode and addition method.
 import { type OperandFormat, operandFormatSchema } from '../../../shared/lib/validation'
 import { additionMethodOptions, arithmeticModeOptions } from '../model/arithmetic-dispatch'
 import { withoutHexPrefix } from '../model/operand-format'

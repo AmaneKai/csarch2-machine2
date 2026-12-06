@@ -1,3 +1,4 @@
+// Builds each conversion step: sign, to binary, normalize, round, exponent, fraction, result.
 import { exponentBias } from '../../../entities/ieee754'
 import { addRoundMoves, roundInfoOf } from '../../../entities/lesson'
 import {
@@ -112,6 +113,7 @@ const addFractionPartMoves = (context: ConvertContext, log: ReturnType<typeof cr
   ])
 }
 
+// Converts the whole part by repeated division by 2 and the fractional part by repeated multiplication by 2.
 export const buildToBinaryStep = (context: ConvertContext): StepDraft => {
   const values = copyValuesOf(context)
   const log = createLog(signBlocks, chipsOf(context))
@@ -135,6 +137,7 @@ const normalizeShifts = (places: number): (number | 'jump')[] => {
   return [1, 2, 3, 'jump', places]
 }
 
+// Shifts the binary point until the number reads 1.xxx x 2^e.
 export const buildNormalizeStep = (context: ConvertContext): StepDraft => {
   const { plan } = context
   const log = createLog(signBlocks, chipsOf(context))
@@ -170,6 +173,7 @@ export const buildRoundStep = (context: ConvertContext): StepDraft => {
   return draftOf('Round', convertCopy.round, copyValuesOf(context), log.moves)
 }
 
+// Adds the bias 127 to e and writes the 8-bit exponent field.
 export const buildExponentStep = (context: ConvertContext): StepDraft => {
   const values = { ...copyValuesOf(context), e: context.finalExponent }
   const log = createLog(signBlocks, chipsOf(context))

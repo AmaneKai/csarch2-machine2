@@ -1,4 +1,5 @@
 <script lang="ts">
+// Clickable list of all steps for jumping around the lesson.
 import type { Step } from '../../shared/lib/lesson'
 
 type Props = {

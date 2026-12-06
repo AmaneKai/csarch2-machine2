@@ -1,3 +1,4 @@
+// Steps for zero, Infinity and NaN, whose bit patterns are fixed rather than calculated.
 import {
   addExponentTests,
   addFractionMoves,

@@ -1,3 +1,4 @@
+// Bit-strip boards for the multiplication lesson: operands, partial products and the 48-bit product.
 import { toBinaryField } from '../../../entities/ieee754'
 import type { Board, StripRow } from '../../../shared/lib/lesson'
 import { type Magnitude, productWidth } from './arithmetic-values'

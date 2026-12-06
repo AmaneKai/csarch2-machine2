@@ -1,4 +1,5 @@
 <script lang="ts">
+// Table comparing the result of each method.
 import type { TableItem } from '../../lib/lesson'
 
 type Props = { item: TableItem; isNew: boolean }

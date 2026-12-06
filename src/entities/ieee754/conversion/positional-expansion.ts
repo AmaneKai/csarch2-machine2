@@ -25,6 +25,8 @@ export interface FractionExpansion {
   stoppedBecause: FractionStopReason
 }
 
+// Converts the integer part to binary by repeated division by 2.
+// The remainders, read from last to first, are the bits.
 export function expandIntegerPart(integer: bigint): IntegerExpansion {
   if (integer < 0n) throw new Error('expandIntegerPart needs a non-negative integer')
 
@@ -42,6 +44,9 @@ export function expandIntegerPart(integer: bigint): IntegerExpansion {
   return { rows, bits: bits === '' ? '0' : bits }
 }
 
+// Converts a fraction (numerator/denominator, below 1) to binary by repeated multiplication by 2.
+// The integer part of each product is the next bit. Stops at zero or after the bit limit,
+// because fractions like 0.1 never terminate in binary.
 export function expandFractionPart(
   numerator: bigint,
   denominator: bigint,

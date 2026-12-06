@@ -1,3 +1,4 @@
+// The animated rounding scene: places the digits, shows the neighbors and plays each method's choice.
 import { superscript } from '../../../shared/lib/text'
 import {
   animate,
@@ -104,6 +105,7 @@ const format = (value: number): string => (value < -1e-12 ? '−' : '') + trim(M
 const shade = (color: string, factor: number): string =>
   `color-mix(in srgb, ${color}, black ${Math.round((1 - factor) * 100)}%)`
 
+// Creates the rounding scene and returns functions to play each method and reset.
 export const createRoundingStations = (
   dom: RoundingDom,
   data: RoundingData,

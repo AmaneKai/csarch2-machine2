@@ -1,4 +1,5 @@
 <script lang="ts">
+// Top navigation: tabs, search and the light/dark toggle.
 import BookOpen from '@lucide/svelte/icons/book-open'
 import ListChecks from '@lucide/svelte/icons/list-checks'
 import Menu from '@lucide/svelte/icons/menu'

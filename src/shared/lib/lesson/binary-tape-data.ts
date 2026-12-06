@@ -1,3 +1,4 @@
+// Raw rows for the halving (whole part) and doubling (fraction part) conversions, with limits for long runs.
 export const significantDigitLimit = 24
 export const collapseLimit = 8
 export const collapseHead = 3
