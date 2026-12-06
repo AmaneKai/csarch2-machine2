@@ -443,7 +443,7 @@ export const shellLessonHref = (
 ): string => {
   const search = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && String(value) !== '') search.set(key, String(value))
+    if (value !== undefined) search.set(key, String(value))
   }
   const query = search.toString()
   return `#/${folder}/${lesson}/${step}${query ? `?${query}` : ''}`

@@ -155,7 +155,7 @@ export const buildAlignStep = (context: AddBase): StepDraft => {
     }
     const isFinal = step === shift
     const caption = isFinal
-      ? `Both exponents are ${high.exponent} now. ${shift} digits stick out past 24.${exact ? ' All are kept.' : ''}`
+      ? `Both exponents are ${high.exponent} now. ${shift} ${shift === 1 ? 'digit sticks' : 'digits stick'} out past 24.${exact ? ' All are kept.' : ''}`
       : `Shift ${low.label} right one place. Its exponent is now ${low.exponent + step}.`
     log.add(caption, [
       row(`${low.label}: × 2${superscript(low.exponent + step)}`, { result: isFinal }),

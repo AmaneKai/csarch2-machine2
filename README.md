@@ -24,20 +24,22 @@ Not used: Zustand, TanStack, SvelteKit. A static one-page app with no server doe
 
 ## The Website
 
-| View       | Route                          | What it does                                                        |
-| :--------- | :----------------------------- | :------------------------------------------------------------------ |
-| Convert    | `#/convert/{lesson}/{step}`    | Decimal to binary32, special values, subnormals & limits            |
-| Rounding   | `#/rounding/{lesson}/{step}`   | Four rounding methods and ties-to-even with interactive number line |
-| Arithmetic | `#/arithmetic/{lesson}/{step}` | Addition (no guard bits) & multiplication with bit-strip boards     |
-| Reference  | `#/reference/player/{step}`    | Guided tour of the 32-bit register and controls                     |
-| Test cases | `#/cases`                      | Every example with its expected result and deep-link to its lesson  |
-| QA tool    | `#/qa`                         | Plain page that runs each engine function and shows the raw result  |
+| View       | Route                          | What it does                                                              |
+| :--------- | :----------------------------- | :------------------------------------------------------------------------ |
+| Convert    | `#/convert/{lesson}/{step}`    | Decimal to binary32, special values, subnormals & limits                  |
+| Rounding   | `#/rounding/{lesson}/{step}`   | Four rounding methods and ties-to-even with interactive number line       |
+| Arithmetic | `#/arithmetic/{lesson}/{step}` | Addition (lecture or exact method) & multiplication with bit-strip boards |
+| Reference  | `#/reference/player/{step}`    | Guided tour of the 32-bit register and controls                           |
+| Test cases | `#/cases`                      | Every example with its expected result and deep-link to its lesson        |
+| QA tool    | `#/qa`                         | Plain page that runs each engine function and shows the raw result        |
 
 ## Documentation Index
 
 - [Specifications](./docs/SPECIFICATIONS.md): what we must build (from the course PDF)
 - [Contributing](./docs/CONTRIBUTING.md): workflow, kanban board, code standards, tests
 - [Infrastructure](./docs/INFRASTRUCTURE.md): CI/CD and deployment
+- [Test cases](./docs/testcases.md): every catalog case with its expected result (`bun run testcases:md`)
+- [Audit](./docs/audit.md): Machine 2 requirements checked one by one, gaps and open questions
 
 ## Quick Setup
 
@@ -61,6 +63,6 @@ bun run dev
 
 ## Submission Links
 
-- **Live site:** _TBD_ (also set in the repository "Website" field)
+- **Live site:** https://csarch2-machine2.vercel.app (also set in the repository "Website" field)
 - **Video walkthrough (5 to 8 min):** _TBD_ (YouTube)
 - **Screenshots:** _TBD_
