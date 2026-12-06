@@ -131,3 +131,7 @@ Normal cases, special cases, edge cases and different inputs, one folder per pro
 | Rounding   | [docs/screenshots/rounding](docs/screenshots/rounding)     | 13 captured |
 | Convert    | [docs/screenshots/convert](docs/screenshots/convert)       | 11 captured |
 | Arithmetic | [docs/screenshots/arithmetic](docs/screenshots/arithmetic) | 21 captured |
+
+## Inspiration
+
+Design inspiration: [Learn Arduino](https://learn-arduino-red.vercel.app/) by DilumSanjaya.
