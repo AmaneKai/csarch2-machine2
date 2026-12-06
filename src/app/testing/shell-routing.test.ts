@@ -36,10 +36,18 @@ describe('Test 1 - shell routes resolve lessons and cases [Positive]', () => {
 describe('Test 2 - legacy URLs redirect to the shell lessons [Positive]', () => {
   describe('Given: empty or root hash URLs', () => {
     describe('When: parseShellRoute reads them', () => {
-      it('Then: they open the QA playground', () => {
-        expect(parseShellRoute('')).toEqual({ kind: 'playground' })
-        expect(parseShellRoute('#')).toEqual({ kind: 'playground' })
-        expect(parseShellRoute('#/')).toEqual({ kind: 'playground' })
+      it('Then: they open the learning app at the default lesson', () => {
+        const to = '#/convert/decimal/1?value=12.375&mode=nearest'
+        expect(parseShellRoute('')).toEqual({ kind: 'redirect', to })
+        expect(parseShellRoute('#')).toEqual({ kind: 'redirect', to })
+        expect(parseShellRoute('#/')).toEqual({ kind: 'redirect', to })
+      })
+    })
+  })
+  describe('Given: the QA hash', () => {
+    describe('When: parseShellRoute reads #/qa', () => {
+      it('Then: it opens the QA playground', () => {
+        expect(parseShellRoute('#/qa')).toEqual({ kind: 'playground' })
       })
     })
   })

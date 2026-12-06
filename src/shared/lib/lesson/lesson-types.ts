@@ -70,11 +70,10 @@ export const bitFieldChips: ChipDefinition[] = [
 
 export type DigitsItem = {
   kind: 'digits'
-  sign: string
   kept: string
   dropped: string
-  more: boolean
-  exponent: number
+  ratio: number
+  relation: string
 }
 
 export type TableRow = { cells: string[]; differs: boolean }

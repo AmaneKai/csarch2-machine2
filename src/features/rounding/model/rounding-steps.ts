@@ -1,10 +1,4 @@
-import {
-  formatDyadicDecimal,
-  formatExactDecimal,
-  formatShortestDecimal,
-  type RoundingMode,
-  roundingModes,
-} from '../../../entities/ieee754'
+import { type RoundingMode, roundingModes } from '../../../entities/ieee754'
 import {
   type ChipDefinition,
   type DigitsItem,
@@ -17,7 +11,15 @@ import {
   type WorkItem,
 } from '../../../shared/lib/lesson'
 import { superscript } from '../../../shared/lib/text'
-import type { MethodResult, RoundingContext } from './rounding-context'
+import {
+  decimalTextOf,
+  lowerUnits,
+  middleTextOf,
+  neighborLabelOf,
+  type RoundingContext,
+  signedText,
+  upperUnits,
+} from './rounding-context'
 import { methodLabels, roundingCopy } from './rounding-copy'
 
 export type StepDraft = Omit<Step, 'tag'>
@@ -36,7 +38,6 @@ const relationLabels: Record<string, string> = {
   'above-half': 'above half',
 }
 
-const longDecimalLimit = 18
 const noLine: LineState = { marks: 'none', midpoint: false, selected: null, mode: null }
 
 const row = (text: string, options: { result?: boolean; muted?: boolean } = {}): RowItem => ({
@@ -45,13 +46,24 @@ const row = (text: string, options: { result?: boolean; muted?: boolean } = {}):
   ...options,
 })
 
+export const unitWordOf = (context: RoundingContext, count: number): string => {
+  const unit = context.base === 2 ? 'bit' : 'digit'
+  return count === 1 ? unit : `${unit}s`
+}
+
+export const keptRuleOf = (context: RoundingContext): string => {
+  const unit = unitWordOf(context, context.digits)
+  return context.countMode === 'frac'
+    ? `${context.digits} ${unit} after the point`
+    : `${context.digits} significant ${unit}`
+}
+
 const valuesOf = (context: RoundingContext): Record<string, string> => ({
-  abs: context.absoluteText,
-  value: context.input,
-  digits: String(context.digits),
-  digitWord: context.digits === 1 ? 'digit' : 'digits',
-  e: String(context.exponent),
-  q: String(context.quantumExponent),
+  value: context.demo.parsedInput,
+  rule: keptRuleOf(context),
+  format: context.format,
+  unit: unitWordOf(context, 1),
+  step: `${context.base}${superscript(context.quantumExponent)}`,
 })
 
 const draftOf = (
@@ -73,27 +85,6 @@ const draftOf = (
   }
 }
 
-const decimalOf = (bits: number): string => {
-  const exact = formatExactDecimal(bits)
-  return exact.length <= longDecimalLimit ? exact : `≈ ${formatShortestDecimal(bits)}`
-}
-
-const sigText = (context: RoundingContext, bits: number): string => {
-  const exponentField = Math.floor((bits % 2 ** 31) / 2 ** 23)
-  const fraction = bits % 2 ** 23
-  const kept = Math.floor(fraction / 2 ** (23 - context.digits))
-    .toString(2)
-    .padStart(context.digits, '0')
-  const sign = bits >= 2 ** 31 ? '-' : ''
-  return `${sign}1.${kept} × 2${superscript(exponentField - 127)}`
-}
-
-const neighborText = (context: RoundingContext, bits: number): string =>
-  `${sigText(context, bits)} = ${decimalOf(bits)}`
-
-const labelOf = (context: RoundingContext, bits: number): 'L' | 'R' =>
-  bits === context.lowerBits ? 'L' : 'R'
-
 const createLog = (context: RoundingContext) => {
   const items: WorkItem[] = []
   const moves: Move[] = []
@@ -104,9 +95,6 @@ const createLog = (context: RoundingContext) => {
     result,
   ]
   return {
-    items,
-    moves,
-    chipsFor,
     add(
       caption: string,
       added: WorkItem[],
@@ -121,64 +109,61 @@ const createLog = (context: RoundingContext) => {
         line: { ...noLine, ...options.line },
       })
     },
+    moves,
   }
 }
 
-const binaryText = (context: RoundingContext): string =>
-  `1.${context.keptFraction}${context.droppedDigits}${context.droppedMore ? '…' : ''} × 2${superscript(context.exponent)}`
+const droppedText = (context: RoundingContext): string =>
+  context.exact ? '' : `${context.droppedShown}${context.droppedMore ? '…' : ''}`
 
 const digitsItem = (context: RoundingContext): DigitsItem => ({
   kind: 'digits',
-  sign: context.negative ? '-' : '',
-  kept: context.keptFraction,
-  dropped: context.droppedDigits,
-  more: context.droppedMore,
-  exponent: context.exponent,
+  kept: context.demo.kept,
+  dropped: droppedText(context),
+  ratio: context.droppedRatio,
+  relation: relationLabels[context.relation],
 })
 
-export const buildBinaryStep = (context: RoundingContext): StepDraft => {
-  const log = createLog(context)
-  log.add(`Write ${context.absoluteText} in binary.`, [
-    row(`${context.absoluteText} = ${binaryText(context)}`),
-  ])
-  const caption = context.exact
-    ? `Nothing is dropped. All ${context.digits} digits fit.`
-    : `Keep ${context.digits} ${context.digits === 1 ? 'digit' : 'digits'} after the point. The rest are dropped.`
-  log.add(caption, [digitsItem(context)], { dropped: context.exact ? 'none' : '' })
-  return draftOf('Binary', roundingCopy.binary, context, log.moves)
+const neighborText = (context: RoundingContext, units: bigint): string => {
+  const text = signedText(context, units)
+  return context.base === 2 ? `${text} = ${decimalTextOf(context, units)} in decimal` : text
 }
 
-const stepDecimal = (context: RoundingContext): string =>
-  formatDyadicDecimal(false, 1n, context.quantumExponent)
-
-const carryRows = (context: RoundingContext): WorkItem[] =>
-  context.carry
-    ? [
-        row('The kept digits were all 1, so adding 1 carries into a new leading digit.'),
-        row(`The exponent goes up by 1: ${context.exponent} → ${context.exponent + 1}`),
-      ]
-    : []
+export const buildDigitsStep = (context: RoundingContext): StepDraft => {
+  const log = createLog(context)
+  const inputRows = [row(`input (${context.format}) = ${context.demo.parsedInput}`)]
+  if (context.demo.inputDecimal !== null) {
+    inputRows.push(row(`decimal value = ${context.demo.inputDecimal}`))
+  }
+  log.add(`Read the input as a ${context.format} number.`, inputRows)
+  const caption = context.exact
+    ? 'Nothing is dropped. The value already fits.'
+    : `Keep ${keptRuleOf(context)}. The rest is dropped.`
+  log.add(caption, [digitsItem(context)], { dropped: context.exact ? 'none' : '' })
+  return draftOf('Digits', roundingCopy.digits, context, log.moves)
+}
 
 export const buildNeighborsStep = (context: RoundingContext): StepDraft => {
   const log = createLog(context)
   log.add(
-    `Cut after ${context.digits} digits. That gives the neighbor nearer zero.`,
-    [row(neighborText(context, context.nearZeroBits))],
+    'Cut off the dropped part. That gives the neighbor nearer zero.',
+    [row(neighborText(context, context.keptUnits))],
     { line: { marks: 'toward-zero' } },
   )
-  const stepRow = `step = 2^-${context.digits} × 2^${context.exponent} = 2^${context.quantumExponent} = ${stepDecimal(context)}`
   log.add(
-    `Add one step to get the neighbor farther from zero. The step is 2^${context.quantumExponent}.`,
+    'Add one step to the size to get the neighbor farther from zero.',
     [
-      row(stepRow),
-      row(`other neighbor = ${neighborText(context, context.farBits)}`),
-      ...carryRows(context),
+      row(`step = ${context.base}${superscript(context.quantumExponent)}`),
+      row(`other neighbor = ${neighborText(context, context.keptUnits + 1n)}`),
     ],
     { line: { marks: 'both' } },
   )
   log.add(
     'On the line, the lower neighbor is L and the higher neighbor is R.',
-    [row(`L = ${decimalOf(context.lowerBits)}`), row(`R = ${decimalOf(context.upperBits)}`)],
+    [
+      row(`L = ${signedText(context, lowerUnits(context))}`),
+      row(`R = ${signedText(context, upperUnits(context))}`),
+    ],
     { line: { marks: 'both' } },
   )
   return draftOf('Neighbors', roundingCopy.neighbors, context, log.moves)
@@ -186,20 +171,17 @@ export const buildNeighborsStep = (context: RoundingContext): StepDraft => {
 
 export const buildMiddleStep = (context: RoundingContext): StepDraft => {
   const log = createLog(context)
-  const middle = formatDyadicDecimal(
-    context.negative,
-    2n * context.reference.floor + 1n,
-    context.quantumExponent - 1,
+  log.add(
+    'The middle M is halfway between L and R.',
+    [row(`M = (L + R) ÷ 2 = ${middleTextOf(context)}`)],
+    { line: { marks: 'both', midpoint: true } },
   )
-  log.add('The middle M is halfway between L and R.', [row(`M = (L + R) ÷ 2 = ${middle}`)], {
-    line: { marks: 'both', midpoint: true },
-  })
   const relation = relationLabels[context.relation]
   log.add(
-    `Compare the dropped digits with half. They are ${relation}.`,
+    `Compare the dropped part with half. It is ${relation}.`,
     [
-      row(`dropped = 0.${context.droppedDigits}${context.droppedMore ? '…' : ''}`),
-      row('half = 0.1000…'),
+      row(`dropped = 0.${droppedText(context)} of one step`),
+      row(`half = ${context.base === 2 ? '0.1' : '0.5'} of one step`),
       row(relation, { result: true }),
     ],
     { line: { marks: 'both', midpoint: true }, dropped: relation },
@@ -207,13 +189,15 @@ export const buildMiddleStep = (context: RoundingContext): StepDraft => {
   return draftOf('Middle', roundingCopy.middle, context, log.moves)
 }
 
-const methodIntro: Record<'chop' | 'up' | 'down', string> = {
+type DirectionMode = 'chop' | 'up' | 'down'
+
+const methodIntro: Record<DirectionMode, string> = {
   chop: 'Chopping cuts off the dropped digits. The value moves toward zero.',
   up: 'Round up moves toward plus infinity. The result is never below the exact value.',
   down: 'Round down moves toward minus infinity. The result is never above the exact value.',
 }
 
-const methodRule: Record<'chop' | 'up' | 'down', string> = {
+const methodRule: Record<DirectionMode, string> = {
   chop: 'rule: toward zero',
   up: 'rule: toward +∞',
   down: 'rule: toward −∞',
@@ -226,81 +210,78 @@ const lineAt = (mode: RoundingMode, selected: 'L' | 'R' | null): Partial<LineSta
   mode,
 })
 
-const relationOf = (context: RoundingContext): string => relationLabels[context.relation]
+const resultRows = (context: RoundingContext, mode: RoundingMode): WorkItem[] => {
+  const { result, exactDecimal } = context.demo.results[mode]
+  const decimalRows = exactDecimal === null ? [] : [row(`decimal value = ${exactDecimal}`)]
+  return [
+    row(`${neighborLabelOf(context, mode)} = ${result}`),
+    ...decimalRows,
+    row(result, { result: true }),
+  ]
+}
 
-const resultRows = (context: RoundingContext, result: MethodResult): WorkItem[] => [
-  row(`${result.neighbor} = ${neighborText(context, result.bits)}`),
-  row(result.hex, { result: true }),
-]
+const chosenOptions = (context: RoundingContext, mode: RoundingMode) => ({
+  line: lineAt(mode, neighborLabelOf(context, mode)),
+  dropped: relationLabels[context.relation],
+  result: context.demo.results[mode].result,
+})
 
-export const buildDirectionStep = (
-  context: RoundingContext,
-  mode: 'chop' | 'up' | 'down',
-): StepDraft => {
+export const buildDirectionStep = (context: RoundingContext, mode: DirectionMode): StepDraft => {
   const log = createLog(context)
-  const result = context.results[mode]
   const introRows: WorkItem[] = [row(methodRule[mode])]
   if (context.negative) {
     introRows.push(
       row('The number is negative, so the direction is mirrored on the line.', { muted: true }),
     )
   }
-  const dropped = relationOf(context)
-  log.add(methodIntro[mode], introRows, { line: lineAt(mode, null), dropped })
-  log.add(`The value moves to ${result.neighbor}.`, resultRows(context, result), {
-    line: lineAt(mode, result.neighbor),
-    dropped,
-    result: result.hex,
+  log.add(methodIntro[mode], introRows, {
+    line: lineAt(mode, null),
+    dropped: relationLabels[context.relation],
   })
+  log.add(
+    `The value moves to ${neighborLabelOf(context, mode)}.`,
+    resultRows(context, mode),
+    chosenOptions(context, mode),
+  )
   const names = { chop: 'Chop', up: 'Round up', down: 'Round down' } as const
   return draftOf(names[mode], roundingCopy[mode], context, log.moves)
 }
 
-const lastKeptBit = (context: RoundingContext, label: 'L' | 'R'): number => {
-  const nearZeroBit = Number(context.reference.floor % 2n)
-  const nearZeroLabel = labelOf(context, context.nearZeroBits)
-  return label === nearZeroLabel ? nearZeroBit : 1 - nearZeroBit
+const lastKeptDigit = (context: RoundingContext, label: 'L' | 'R'): string => {
+  const units = label === 'L' ? lowerUnits(context) : upperUnits(context)
+  return (units % BigInt(context.base)).toString(context.base)
 }
 
 export const buildNearestStep = (context: RoundingContext): StepDraft => {
   const log = createLog(context)
-  const result = context.results.nearest
-  const dropped = relationOf(context)
+  const label = neighborLabelOf(context, 'nearest')
+  const dropped = relationLabels[context.relation]
+  const waiting = { line: lineAt('nearest', null), dropped }
   log.add(
-    `Compare with the middle. The dropped digits are ${dropped}.`,
+    `Compare with the middle. The dropped part is ${dropped}.`,
     [row(`dropped part is ${dropped}`)],
-    {
-      line: lineAt('nearest', null),
-      dropped,
-    },
+    waiting,
   )
   if (context.relation === 'half') {
+    const unit = unitWordOf(context, 1)
     log.add(
-      'A tie. Look at the last kept bit of L and of R.',
+      `A tie. Look at the last kept ${unit} of L and of R.`,
       [
-        row(`last bit of L = ${lastKeptBit(context, 'L')}`),
-        row(`last bit of R = ${lastKeptBit(context, 'R')}`),
+        row(`last ${unit} of L = ${lastKeptDigit(context, 'L')}`),
+        row(`last ${unit} of R = ${lastKeptDigit(context, 'R')}`),
       ],
-      { line: lineAt('nearest', null), dropped },
+      waiting,
     )
     log.add(
-      `The even neighbor, whose last bit is 0, wins: ${result.neighbor}.`,
-      resultRows(context, result),
-      {
-        line: lineAt('nearest', result.neighbor),
-        dropped,
-        result: result.hex,
-      },
+      `The neighbor with the even last ${unit} wins: ${label}.`,
+      resultRows(context, 'nearest'),
+      chosenOptions(context, 'nearest'),
     )
   } else {
     log.add(
-      `The value is closer to ${result.neighbor}, so it goes there.`,
-      resultRows(context, result),
-      {
-        line: lineAt('nearest', result.neighbor),
-        dropped,
-        result: result.hex,
-      },
+      `The value is closer to ${label}, so it goes there.`,
+      resultRows(context, 'nearest'),
+      chosenOptions(context, 'nearest'),
     )
   }
   return draftOf('Nearest', roundingCopy.nearest, context, log.moves)
@@ -308,15 +289,14 @@ export const buildNearestStep = (context: RoundingContext): StepDraft => {
 
 export const buildNearMissStep = (context: RoundingContext): StepDraft => {
   const log = createLog(context)
-  const nearest = context.results.nearest
-  const even = nearest.neighbor
+  const even = neighborLabelOf(context, 'nearest')
   const odd = even === 'L' ? 'R' : 'L'
-  const dropped = relationOf(context)
+  const dropped = relationLabels[context.relation]
   log.add(
     `Nudge the value a hair past half, toward ${odd}.`,
     [
       row('The dropped part is now just past half.'),
-      row(`${odd} is closer now, even though its last bit is 1.`),
+      row(`${odd} is closer now, even though its last ${unitWordOf(context, 1)} is odd.`),
     ],
     { line: lineAt('nearest', null), dropped },
   )
@@ -328,41 +308,42 @@ export const buildNearMissStep = (context: RoundingContext): StepDraft => {
         muted: true,
       }),
     ],
-    { line: lineAt('nearest', odd), dropped, result: nearest.hex },
+    {
+      line: lineAt('nearest', odd),
+      dropped,
+      result: context.demo.results.nearest.result,
+    },
   )
   return draftOf('Near miss', roundingCopy.nearMiss, context, log.moves)
 }
 
 export const buildNothingStep = (context: RoundingContext): StepDraft => {
   const log = createLog(context)
-  const nearest = context.results.nearest
+  const { result } = context.demo.results.nearest
   log.add(
-    'The value fits exactly. No digits are dropped.',
-    [row('dropped digits: none'), row(`L = R = ${neighborText(context, context.lowerBits)}`)],
+    'The value fits exactly. Nothing is dropped.',
+    [row('dropped digits: none'), row(`L = R = ${neighborText(context, context.keptUnits)}`)],
     { line: { marks: 'toward-zero' }, dropped: 'none' },
   )
   log.add(
     'Every method keeps the value. All four agree.',
-    [row(`chop = up = down = nearest = ${nearest.hex}`, { result: true })],
-    {
-      line: { marks: 'toward-zero', selected: 'L', mode: 'nearest' },
-      dropped: 'none',
-      result: nearest.hex,
-    },
+    [row(`chop = up = down = nearest = ${result}`, { result: true })],
+    { line: { marks: 'toward-zero', selected: 'L', mode: 'nearest' }, dropped: 'none', result },
   )
   return draftOf('Exact', roundingCopy.nothing, context, log.moves)
 }
 
 const tableOf = (context: RoundingContext): TableItem => {
-  const nearest = context.results.nearest
+  const nearest = context.demo.results.nearest.result
+  const binary = context.base === 2
   return {
     kind: 'table',
-    columns: ['Method', 'Result (binary)', 'Hex', 'Decimal'],
+    columns: ['Method', 'Result', ...(binary ? ['Decimal value'] : [])],
     rows: roundingModes.map((mode) => {
-      const result = context.results[mode]
+      const { result, exactDecimal } = context.demo.results[mode]
       return {
-        cells: [methodLabels[mode], result.spaced, result.hex, result.decimal],
-        differs: result.bits !== nearest.bits,
+        cells: [methodLabels[mode], result, ...(binary ? [exactDecimal ?? ''] : [])],
+        differs: result !== nearest,
       }
     }),
   }
@@ -370,16 +351,15 @@ const tableOf = (context: RoundingContext): TableItem => {
 
 export const buildCompareStep = (context: RoundingContext): StepDraft => {
   const log = createLog(context)
-  const nearest = context.results.nearest
   log.add('All four methods side by side.', [tableOf(context)], {
     line: {
       marks: 'both',
       midpoint: !context.exact,
-      selected: context.exact ? 'L' : nearest.neighbor,
+      selected: context.exact ? 'L' : neighborLabelOf(context, 'nearest'),
       mode: 'nearest',
     },
-    dropped: relationOf(context),
-    result: nearest.hex,
+    dropped: relationLabels[context.relation],
+    result: context.demo.results.nearest.result,
   })
   return draftOf('Compare', roundingCopy.compare, context, log.moves)
 }

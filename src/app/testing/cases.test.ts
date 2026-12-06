@@ -44,20 +44,14 @@ describe.each(convertCases())('Test 2 - convert $value [$mode] [Positive]', (ent
 })
 
 describe.each(roundingCases())(
-  'Test 3 - rounding $value with $digits digits [Positive]',
-  (entry) => {
+  'Test 3 - rounding $value as $format with $digits digits [Positive]',
+  ({ value, digits, format, countMode, expected }) => {
     describe('Given: the rounding case', () => {
       describe('When: the four methods run', () => {
-        it('Then: the lesson gives the expected patterns', () => {
-          expect(buildRoundingLesson(entry.value, entry.digits).hexes).toEqual(entry.expected)
-        })
-        it('Then: at 23 digits the core encoder gives the same patterns', () => {
-          if (entry.digits !== 23) return
-          for (const mode of ['chop', 'up', 'down', 'nearest'] as const) {
-            const core = encodeDecimalText(entry.value, mode)
-            if (!core.ok) throw new Error(core.error)
-            expect(formatHex(core.value.bits)).toBe(entry.expected[mode])
-          }
+        it('Then: the lesson gives the expected results', () => {
+          expect(buildRoundingLesson(value, digits, { format, countMode }).results).toEqual(
+            expected,
+          )
         })
       })
     })

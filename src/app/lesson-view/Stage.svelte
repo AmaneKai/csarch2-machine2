@@ -116,7 +116,7 @@ const inputSummary = $derived.by(() => {
   }
   if (meta.kind === 'rounding') {
     const parsed = parseRoundingQuery(params, meta.defaults)
-    return `${parsed.value} · ${parsed.digits} digits`
+    return `${parsed.value} · ${parsed.format} · ${parsed.digits} digits`
   }
   if (meta.kind === 'arithmetic') {
     const parsed = parseArithmeticQuery(params, meta.defaults)

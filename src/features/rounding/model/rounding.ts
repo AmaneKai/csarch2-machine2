@@ -1,11 +1,22 @@
 import { z } from 'zod'
+import type { DigitCountMode, NumberFormat, RoundingMode } from '../../../entities/ieee754'
 import type { Lesson } from '../../../shared/lib/lesson'
-import { parseOptionalNumberText } from '../../../shared/lib/validation'
-import type { Tick } from './numberline'
-import { classifyRoundingInput, defaultDigits, type RoundingContext } from './rounding-context'
 import {
-  buildBinaryStep,
+  digitCountModeSchema,
+  numberFormatSchema,
+  parseOptionalNumberText,
+} from '../../../shared/lib/validation'
+import type { Tick } from './numberline'
+import {
+  classifyRoundingInput,
+  defaultDigits,
+  type RoundingContext,
+  type RoundingOptions,
+  resultTexts,
+} from './rounding-context'
+import {
   buildCompareStep,
+  buildDigitsStep,
   buildDirectionStep,
   buildMiddleStep,
   buildNearMissStep,
@@ -20,29 +31,30 @@ export type RoundingFocus = 'methods' | 'ties'
 
 export type RoundingLesson = Lesson & {
   input: string
+  format: NumberFormat
+  countMode: DigitCountMode
   digits: number
   ticks: Tick[]
   valueNumber: number
   valueLabel: string
   midpoint: number
   exact: boolean
-  hexes: Record<'chop' | 'up' | 'down' | 'nearest', string>
+  results: Record<RoundingMode, string>
 }
 
 export type RoundingPreparation =
   | { kind: 'lesson'; lesson: RoundingLesson }
-  | { kind: 'special'; reason: string }
   | { kind: 'invalid'; error: string }
 
 const draftsOf = (context: RoundingContext, focus: RoundingFocus): StepDraft[] => {
   if (context.exact) {
     return focus === 'ties'
-      ? [buildBinaryStep(context), buildNothingStep(context)]
-      : [buildBinaryStep(context), buildNothingStep(context), buildCompareStep(context)]
+      ? [buildDigitsStep(context), buildNothingStep(context)]
+      : [buildDigitsStep(context), buildNothingStep(context), buildCompareStep(context)]
   }
   if (focus === 'ties') {
     const base = [
-      buildBinaryStep(context),
+      buildDigitsStep(context),
       buildNeighborsStep(context),
       buildMiddleStep(context),
       buildNearestStep(context),
@@ -50,7 +62,7 @@ const draftsOf = (context: RoundingContext, focus: RoundingFocus): StepDraft[] =
     return context.relation === 'half' ? [...base, buildNearMissStep(context)] : base
   }
   return [
-    buildBinaryStep(context),
+    buildDigitsStep(context),
     buildNeighborsStep(context),
     buildMiddleStep(context),
     buildDirectionStep(context, 'chop'),
@@ -65,26 +77,24 @@ const lessonOf = (context: RoundingContext, focus: RoundingFocus): RoundingLesso
   steps: draftsOf(context, focus).map((draft, index) => ({ ...draft, tag: `STEP ${index + 1}` })),
   chips: roundingChips,
   input: context.input,
+  format: context.format,
+  countMode: context.countMode,
   digits: context.digits,
   ticks: context.ticks,
-  valueNumber: context.valueNumber,
-  valueLabel: `${context.negative ? '-' : ''}${context.absoluteText}`,
+  valueNumber: context.valueCoordinate,
+  valueLabel: context.demo.parsedInput,
   midpoint: context.midpoint,
   exact: context.exact,
-  hexes: {
-    chop: context.results.chop.hex,
-    up: context.results.up.hex,
-    down: context.results.down.hex,
-    nearest: context.results.nearest.hex,
-  },
+  results: resultTexts(context),
 })
 
 export const prepareRoundingLesson = (
   input: string,
   digits: number = defaultDigits,
   focus: RoundingFocus = 'methods',
+  options: RoundingOptions = {},
 ): RoundingPreparation => {
-  const classification = classifyRoundingInput(input, digits)
+  const classification = classifyRoundingInput(input, digits, options)
   if (classification.kind === 'rounding') {
     return { kind: 'lesson', lesson: lessonOf(classification.context, focus) }
   }
@@ -94,18 +104,25 @@ export const prepareRoundingLesson = (
 export const buildRoundingLesson = (
   input: string,
   digits: number = defaultDigits,
+  options: RoundingOptions = {},
 ): RoundingLesson => {
-  const preparation = prepareRoundingLesson(input, digits)
+  const preparation = prepareRoundingLesson(input, digits, 'methods', options)
   if (preparation.kind === 'lesson') return preparation.lesson
-  const reason = preparation.kind === 'special' ? preparation.reason : preparation.error
-  throw new Error(`No rounding lesson for "${input}": ${reason}`)
+  throw new Error(`No rounding lesson for "${input}": ${preparation.error}`)
+}
+
+export type RoundingQuery = {
+  value: string
+  digits: number
+  format: NumberFormat
+  countMode: DigitCountMode
 }
 
 /** Parses URL query parameters for a rounding lesson using Zod with safe defaults. */
 export const parseRoundingQuery = (
   parameters: URLSearchParams,
-  defaults: { value?: string; digits?: string } = {},
-): { value: string; digits: number } => {
+  defaults: { value?: string; digits?: string; format?: string; count?: string } = {},
+): RoundingQuery => {
   const fallbackValue = defaults.value ?? '2.345'
   const fallbackDigitsText = defaults.digits ?? '2'
   const value = z
@@ -116,10 +133,18 @@ export const parseRoundingQuery = (
     .string()
     .catch(fallbackDigitsText)
     .parse(parameters.get('digits') ?? undefined)
+  const format = numberFormatSchema
+    .catch(numberFormatSchema.catch('decimal').parse(defaults.format))
+    .parse(parameters.get('format') ?? undefined)
+  const countMode = digitCountModeSchema
+    .catch(digitCountModeSchema.catch('frac').parse(defaults.count))
+    .parse(parameters.get('count') ?? undefined)
   const fallbackDigits = Number(fallbackDigitsText)
   return {
     value,
     digits: parseOptionalNumberText(digitsRaw, fallbackDigits),
+    format,
+    countMode,
   }
 }
 
@@ -133,14 +158,9 @@ export const resolveRoundingLesson = (
   defaults: Record<string, string>,
   focus: RoundingFocus,
 ): ResolvedRounding => {
-  const { value, digits } = parseRoundingQuery(parameters, defaults)
-  const prepared = prepareRoundingLesson(value, digits, focus)
-  if (prepared.kind !== 'lesson') {
-    return {
-      ok: false,
-      error: prepared.kind === 'invalid' ? prepared.error : prepared.reason,
-    }
-  }
+  const { value, digits, format, countMode } = parseRoundingQuery(parameters, defaults)
+  const prepared = prepareRoundingLesson(value, digits, focus, { format, countMode })
+  if (prepared.kind !== 'lesson') return { ok: false, error: prepared.error }
   const watchOut = prepared.lesson.exact ? [] : ['Compare all four rounding modes before choosing.']
   return { ok: true, lesson: prepared.lesson, watchOut }
 }

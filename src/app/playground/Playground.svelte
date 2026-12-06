@@ -35,7 +35,7 @@ function loadPreset(index: number, presetId: string) {
 
 <h1>Machine 2 playground</h1>
 <p>
-  QA tool for checking the engine directly. <a href="#/learn">Open the learning app</a> ·
+  QA tool for checking the engine directly. <a href="#/">Open the learning app</a> ·
   <a href="#/cases">Test cases</a>
 </p>
 <p>Try: 12.375, 0.1, 1e-45, 3.5e38, NaN, -0 (decimal inputs) and 3FC00000 (hex inputs).</p>

@@ -31,6 +31,7 @@ Not used: Zustand, TanStack, SvelteKit. A static one-page app with no server doe
 | Arithmetic | `#/arithmetic/{lesson}/{step}` | Addition (no guard bits) & multiplication with bit-strip boards     |
 | Reference  | `#/reference/player/{step}`    | Guided tour of the 32-bit register and controls                     |
 | Test cases | `#/cases`                      | Every example with its expected result and deep-link to its lesson  |
+| QA tool    | `#/qa`                         | Plain page that runs each engine function and shows the raw result  |
 
 ## Documentation Index
 

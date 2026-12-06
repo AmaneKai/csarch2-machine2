@@ -20,7 +20,10 @@ const { meta, params, onupdate }: Props = $props()
 
 let draftValue = $state('')
 let draftMode = $state('nearest')
+let draftMethod = $state('no-grs')
 let draftDigits = $state('2')
+let draftNumberFormat = $state('decimal')
+let draftCountMode = $state('frac')
 let draftA = $state('')
 let draftB = $state('')
 let draftFormatA = $state<OperandFormat>('decimal')
@@ -35,6 +38,8 @@ $effect.pre(() => {
     const parsed = parseRoundingQuery(params, meta.defaults)
     draftValue = parsed.value
     draftDigits = String(parsed.digits)
+    draftNumberFormat = parsed.format
+    draftCountMode = parsed.countMode
   } else if (meta.kind === 'arithmetic') {
     const parsed = parseArithmeticQuery(params, meta.defaults)
     draftA = parsed.a
@@ -42,6 +47,7 @@ $effect.pre(() => {
     draftFormatA = operandFormatOf(parsed.a)
     draftFormatB = operandFormatOf(parsed.b)
     draftMode = parsed.mode
+    draftMethod = parsed.method
   }
 })
 
@@ -71,12 +77,18 @@ const submit = (event: SubmitEvent): void => {
     draftValue = normalizeFloatText(draftValue)
     onupdate({ value: draftValue, mode: draftMode })
   } else if (meta.kind === 'rounding') {
-    draftValue = normalizeFloatText(draftValue)
-    onupdate({ value: draftValue, digits: draftDigits.trim() })
+    draftValue = draftNumberFormat === 'binary' ? draftValue.trim() : normalizeFloatText(draftValue)
+    onupdate({
+      value: draftValue,
+      digits: draftDigits.trim(),
+      format: draftNumberFormat,
+      count: draftCountMode,
+    })
   } else if (meta.kind === 'arithmetic') {
     draftA = toOperandText(draftA, draftFormatA)
     draftB = toOperandText(draftB, draftFormatB)
-    onupdate({ a: draftA, b: draftB, mode: draftMode })
+    const operands = { a: draftA, b: draftB, mode: draftMode }
+    onupdate(meta.lesson === 'add' ? { ...operands, method: draftMethod } : operands)
   }
 }
 </script>
@@ -99,7 +111,12 @@ const submit = (event: SubmitEvent): void => {
         }}
       />
     {:else if meta.kind === 'rounding'}
-      <RoundingFields bind:value={draftValue} bind:digits={draftDigits} />
+      <RoundingFields
+        bind:value={draftValue}
+        bind:digits={draftDigits}
+        bind:format={draftNumberFormat}
+        bind:countMode={draftCountMode}
+      />
     {:else if meta.kind === 'arithmetic'}
       <ArithmeticFields
         bind:operandA={draftA}
@@ -107,6 +124,8 @@ const submit = (event: SubmitEvent): void => {
         bind:formatA={draftFormatA}
         bind:formatB={draftFormatB}
         bind:mode={draftMode}
+        bind:method={draftMethod}
+        showMethod={meta.lesson === 'add'}
       />
     {/if}
     <button

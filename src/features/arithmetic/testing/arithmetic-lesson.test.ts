@@ -395,6 +395,7 @@ describe('Test 9 - boards and query defaults [Positive]', () => {
           a: '12.375',
           b: '0.1',
           mode: 'nearest',
+          method: 'no-grs',
         })
       })
     })

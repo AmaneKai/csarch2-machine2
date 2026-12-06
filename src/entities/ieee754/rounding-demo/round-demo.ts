@@ -41,6 +41,7 @@ export interface RoundDemo {
   parsedInput: string
   inputDecimal: string | null
   quantumExponent: number
+  keptUnits: bigint
   kept: string
   dropped: string
   droppedDigits: string
@@ -124,6 +125,7 @@ export function roundDemo(
     parsedInput: formatPositionalValue(value, base),
     inputDecimal: format === 'binary' ? formatBinaryValueAsDecimal(value) : null,
     quantumExponent,
+    keptUnits: reference.floor,
     kept: formatPlaced(reference.floor, quantumExponent, placement),
     dropped: droppedDigits === '' ? '0' : `0.${droppedDigits}`,
     droppedDigits,
@@ -198,7 +200,11 @@ function placeDigits(chosen: bigint, floor: bigint, placement: Placement): Place
   return { digits: chosen, quantumExponent, carried }
 }
 
-function formatPlaced(digits: bigint, quantumExponent: number, placement: Placement): string {
+export function formatPlaced(
+  digits: bigint,
+  quantumExponent: number,
+  placement: Pick<Placement, 'base' | 'negative'>,
+): string {
   const sign = placement.negative && digits !== 0n ? '-' : ''
   const text = digits.toString(placement.base)
   if (quantumExponent >= 0)

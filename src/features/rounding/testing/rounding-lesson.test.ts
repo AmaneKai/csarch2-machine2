@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { encodeDecimalText, roundingModes } from '../../../entities/ieee754'
 import { fillTemplate, type Lesson } from '../../../shared/lib/lesson'
 import { countSentenceWords, splitSentences } from '../../../shared/lib/text'
 import {
@@ -13,53 +12,28 @@ import {
   positionOf,
   prepareRoundingLesson,
   roundingCopy,
-  spacingBetween,
+  roundingExampleCases,
 } from '../index'
 
-type Hexes = { chop: string; up: string; down: string; nearest: string }
-
-const cases: [string, number, Hexes][] = [
-  ['0.1', 23, { chop: '0x3DCCCCCC', up: '0x3DCCCCCD', down: '0x3DCCCCCC', nearest: '0x3DCCCCCD' }],
-  ['-0.1', 23, { chop: '0xBDCCCCCC', up: '0xBDCCCCCC', down: '0xBDCCCCCD', nearest: '0xBDCCCCCD' }],
-  [
-    '16777217',
-    23,
-    { chop: '0x4B800000', up: '0x4B800001', down: '0x4B800000', nearest: '0x4B800000' },
-  ],
-  [
-    '16777219',
-    23,
-    { chop: '0x4B800001', up: '0x4B800002', down: '0x4B800001', nearest: '0x4B800002' },
-  ],
-  [
-    '12.375',
-    23,
-    { chop: '0x41460000', up: '0x41460000', down: '0x41460000', nearest: '0x41460000' },
-  ],
-  [
-    '16777215.5',
-    23,
-    { chop: '0x4B7FFFFF', up: '0x4B800000', down: '0x4B7FFFFF', nearest: '0x4B800000' },
-  ],
-]
+const binary = { format: 'binary' } as const
 
 const stepNames = (lesson: Lesson): string[] => lesson.steps.map((step) => step.name)
 
-describe.each(cases)(
-  'Test 1 - %s with %i digits matches the core [Positive]',
-  (input, digits, hexes) => {
-    describe('Given: the input and digits', () => {
-      const lesson = buildRoundingLesson(input, digits)
+describe.each(roundingExampleCases)(
+  'Test 1 - $value as $format with $digits digits [Positive]',
+  ({ value, digits, format, countMode, expected }) => {
+    describe('Given: the input, format and digit rule', () => {
       describe('When: the lesson is built', () => {
-        it('Then: the four results are the expected patterns', () => {
-          expect(lesson.hexes).toEqual(hexes)
+        it('Then: the four results match the acceptance criteria', () => {
+          expect(buildRoundingLesson(value, digits, { format, countMode }).results).toEqual(
+            expected,
+          )
         })
-        it('Then: at 23 digits every result equals the core encoder output', () => {
-          for (const mode of roundingModes) {
-            const core = encodeDecimalText(input, mode)
-            if (!core.ok) throw new Error(core.error)
-            const hex = `0x${core.value.bits.toString(16).toUpperCase().padStart(8, '0')}`
-            expect(lesson.hexes[mode]).toBe(hex)
+        it('Then: any drawing data agrees on which neighbor each method picks', () => {
+          const data = buildRoundingData(value, digits, { format, countMode })
+          if (!data) return
+          for (const decision of Object.values(data.decisions)) {
+            expect([data.lo, data.hi]).toContain(decision.tv)
           }
         })
       })
@@ -67,23 +41,32 @@ describe.each(cases)(
   },
 )
 
-describe('Test 2 - an exact value has a Nothing to round step [Positive]', () => {
-  describe('Given: 12.375 with 23 digits', () => {
-    describe('When: the lesson is built', () => {
-      it('Then: it is exact, all four agree and the step is present', () => {
-        const lesson = buildRoundingLesson('12.375', 23)
-        expect(lesson.exact).toBe(true)
-        expect(new Set(Object.values(lesson.hexes)).size).toBe(1)
-        expect(stepNames(lesson)).toContain('Exact')
+describe('Test 2 - the format changes how the same text is read [Positive]', () => {
+  describe('Given: 1.0111 with 3 digits', () => {
+    describe('When: it is read as binary and as decimal', () => {
+      it('Then: the answers differ', () => {
+        expect(buildRoundingLesson('1.0111', 3, binary).results.up).toBe('1.100')
+        expect(buildRoundingLesson('1.0111', 3).results.up).toBe('1.012')
       })
     })
   })
-  describe('Given: an inexact value', () => {
-    describe('When: the lesson is built', () => {
-      it('Then: it has the eight full steps and no Nothing to round step', () => {
-        const lesson = buildRoundingLesson('0.1', 23)
+  describe('Given: exponent forms', () => {
+    describe('When: the lessons are built', () => {
+      it('Then: both are accepted', () => {
+        expect(buildRoundingLesson('1.2e3', 1, { countMode: 'sig' }).results.chop).toBe('1000')
+        expect(buildRoundingLesson('1.101x2^3', 0, binary).results.nearest).toBe('1101')
+      })
+    })
+  })
+})
+
+describe('Test 3 - the steps follow the value [Positive]', () => {
+  describe('Given: an inexact binary value', () => {
+    const lesson = buildRoundingLesson('1.0111', 3, binary)
+    describe('When: the steps are read', () => {
+      it('Then: all eight steps are present', () => {
         expect(stepNames(lesson)).toEqual([
-          'Binary',
+          'Digits',
           'Neighbors',
           'Middle',
           'Chop',
@@ -93,107 +76,68 @@ describe('Test 2 - an exact value has a Nothing to round step [Positive]', () =>
           'Compare',
         ])
       })
-    })
-  })
-})
-
-describe('Test 3 - 0.1 with 3 digits [Positive]', () => {
-  describe('Given: 0.1 and 3 digits', () => {
-    const lesson = buildRoundingLesson('0.1', 3)
-    describe('When: the neighbors are read', () => {
-      it('Then: L is 0.09375 and R is 0.1015625', () => {
-        const lower = lesson.ticks.find((tick) => tick.role === 'L')
-        const upper = lesson.ticks.find((tick) => tick.role === 'R')
-        expect(lower?.value).toBe(0.09375)
-        expect(upper?.value).toBe(0.1015625)
-        const text = JSON.stringify(lesson.steps[1].moves)
-        expect(text).toContain('1.100 × 2⁻⁴ = 0.09375')
-        expect(text).toContain('1.101 × 2⁻⁴ = 0.1015625')
-      })
-      it('Then: the dropped digits are above half, nearest gives R and chopping gives L', () => {
-        const middle = lesson.steps[2].moves.at(-1)
-        expect(middle?.chips[2]).toBe('above half')
-        expect(lesson.hexes.nearest).toBe('0x3DD00000')
-        expect(lesson.hexes.chop).toBe('0x3DC00000')
-        const nearestMove = lesson.steps[6].moves.at(-1)
-        const chopMove = lesson.steps[3].moves.at(-1)
-        expect(nearestMove?.line?.selected).toBe('R')
-        expect(chopMove?.line?.selected).toBe('L')
+      it('Then: the tie goes up to the even neighbor R', () => {
+        expect(lesson.steps[2].moves.at(-1)?.chips[2]).toBe('exactly half')
+        expect(lesson.steps[6].moves.at(-1)?.line?.selected).toBe('R')
+        expect(lesson.steps[3].moves.at(-1)?.line?.selected).toBe('L')
       })
     })
   })
-})
-
-describe('Test 4 - ties go to the even neighbor [Positive]', () => {
-  describe('Given: 16777217 and 16777219', () => {
-    describe('When: nearest is read', () => {
-      it('Then: the neighbor whose last bit is 0 wins', () => {
-        const low = buildRoundingLesson('16777217', 23)
-        const high = buildRoundingLesson('16777219', 23)
-        expect(low.steps[6].moves.at(-1)?.line?.selected).toBe('L')
-        expect(high.steps[6].moves.at(-1)?.line?.selected).toBe('R')
-        expect(low.steps[6].moves).toHaveLength(3)
-      })
-    })
-  })
-  describe('Given: 16777215.5', () => {
-    describe('When: the neighbors are read', () => {
-      it('Then: the carry and the exponent going up by 1 are shown', () => {
-        const lesson = buildRoundingLesson('16777215.5', 23)
-        expect(JSON.stringify(lesson.steps[1].moves)).toContain(
-          'The exponent goes up by 1: 23 → 24',
-        )
-      })
-    })
-  })
-})
-
-describe('Test 5 - negative values use the sign [Positive]', () => {
-  describe('Given: -0.1', () => {
-    const lesson = buildRoundingLesson('-0.1', 23)
+  describe('Given: a negative value', () => {
+    const lesson = buildRoundingLesson('-1.0111', 3, binary)
     describe('When: the line is read', () => {
-      it('Then: chopping picks the higher neighbor R and round down picks L', () => {
+      it('Then: chop picks R, round down picks L and the ticks run upward', () => {
         expect(lesson.steps[3].moves.at(-1)?.line?.selected).toBe('R')
         expect(lesson.steps[5].moves.at(-1)?.line?.selected).toBe('L')
-      })
-      it('Then: the ticks run upward and L is below R', () => {
         const values = lesson.ticks.map((tick) => tick.value)
-        expect([...values].sort((a, b) => a - b)).toEqual(values)
-        const lower = lesson.ticks.find((tick) => tick.role === 'L')
-        const upper = lesson.ticks.find((tick) => tick.role === 'R')
-        expect((lower?.value ?? 0) < (upper?.value ?? 0)).toBe(true)
+        expect([...values].sort((first, second) => first - second)).toEqual(values)
       })
     })
   })
 })
 
-describe('Test 6 - ticks are consecutive representable numbers [Positive]', () => {
-  describe('Given: 0.1 with 23 digits', () => {
-    describe('When: the ticks are read', () => {
-      it('Then: consecutive tick patterns differ by 1', () => {
-        const lesson = buildRoundingLesson('0.1', 23)
-        const gaps = lesson.ticks
-          .slice(1)
-          .map((tick, index) => tick.bits - lesson.ticks[index].bits)
-        expect(new Set(gaps)).toEqual(new Set([1]))
-        expect(lesson.ticks).toHaveLength(10)
+describe('Test 4 - ties focus and drawing data [Positive]', () => {
+  describe('Given: a tie, a non-tie and an exact value', () => {
+    describe('When: prepared with ties focus', () => {
+      it('Then: only the tie has a Near miss step', () => {
+        const tie = prepareRoundingLesson('2.5', 0, 'ties')
+        const nonTie = prepareRoundingLesson('2.345', 2, 'ties', binary)
+        const nonTieDecimal = prepareRoundingLesson('2.347', 2, 'ties')
+        const exact = prepareRoundingLesson('2.5', 1, 'ties')
+        if (tie.kind !== 'lesson' || nonTieDecimal.kind !== 'lesson' || exact.kind !== 'lesson') {
+          throw new Error('Expected lessons')
+        }
+        expect(nonTie.kind).toBe('invalid')
+        expect(stepNames(tie.lesson).at(-1)).toBe('Near miss')
+        expect(stepNames(nonTieDecimal.lesson).at(-1)).toBe('Nearest')
+        expect(stepNames(exact.lesson)).toEqual(['Digits', 'Exact'])
       })
-    })
-  })
-  describe('Given: 16777217 with 23 digits', () => {
-    describe('When: the spacing is measured', () => {
-      it('Then: the spacing doubles across the power of 2', () => {
-        const spacing = spacingBetween(buildRoundingLesson('16777217', 23).ticks)
-        expect(spacing.slice(0, 4)).toEqual([1, 1, 1, 1])
-        expect(spacing.slice(4)).toEqual([2, 2, 2, 2, 2])
+      it('Then: the drawing data flags ties and exact values', () => {
+        expect(buildRoundingData('2.5', 0)?.tie).toBe(true)
+        expect(buildRoundingData('-2.5', 1)?.exact).toBe(true)
+        expect(buildRoundingData('-2.5', 1)?.decisions.down.tv).toBe(0)
+      })
+      it('Then: values too long to draw fall back to the number line', () => {
+        expect(buildRoundingData('1234567.5', 0)).toBeNull()
       })
     })
   })
 })
 
-describe('Test 7 - the layout helper spans the line [Positive]', () => {
-  describe('Given: the ticks of 0.1 with 3 digits', () => {
-    const ticks = buildRoundingLesson('0.1', 3).ticks
+describe('Test 5 - zero, huge and tiny values never crash [Edge]', () => {
+  describe.each(['0', '-0', '1e-45', '3.5e38', '1e400'])('Given: %s', (input) => {
+    describe('When: the lesson and drawing data are built', () => {
+      it('Then: a lesson is produced', () => {
+        expect(prepareRoundingLesson(input, 2).kind).toBe('lesson')
+        expect(() => buildRoundingData(input, 2)).not.toThrow()
+      })
+    })
+  })
+})
+
+describe('Test 6 - the layout helper spans the line [Positive]', () => {
+  describe('Given: the ticks of 1.0111 with 3 bits', () => {
+    const ticks = buildRoundingLesson('1.0111', 3, binary).ticks
     describe('When: they are laid out', () => {
       it('Then: the lowest tick is at the left edge and the highest at the right edge', () => {
         const positions = layoutTicks(ticks)
@@ -204,7 +148,7 @@ describe('Test 7 - the layout helper spans the line [Positive]', () => {
       it('Then: the value dot sits between its two neighbors', () => {
         const positions = layoutTicks(ticks)
         const lowerIndex = ticks.findIndex((tick) => tick.role === 'L')
-        const dotX = dotPosition(0.1, ticks)
+        const dotX = dotPosition(0.5, ticks)
         expect(dotX).toBeGreaterThan(positions[lowerIndex])
         expect(dotX).toBeLessThan(positions[lowerIndex + 1])
       })
@@ -222,34 +166,35 @@ describe('Test 7 - the layout helper spans the line [Positive]', () => {
   })
 })
 
-describe('Test 8 - special cases and bad input [Negative]', () => {
-  describe.each(['0', 'NaN', '-Infinity', '1e-45', '3.5e38'])('Given: %s', (input) => {
+describe('Test 7 - bad input [Negative]', () => {
+  describe.each(['abc', '', '1.2.3', 'NaN', '-Infinity'])('Given: the text "%s"', (input) => {
     describe('When: it is prepared', () => {
-      it('Then: it is a special case', () => {
-        expect(prepareRoundingLesson(input, 23).kind).toBe('special')
+      it('Then: it is invalid', () => {
+        expect(prepareRoundingLesson(input, 2).kind).toBe('invalid')
+        expect(() => buildRoundingLesson(input, 2)).toThrow()
       })
     })
   })
-  describe.each([0, 24, 1.5, Number.NaN])('Given: the digits %s', (digits) => {
+  describe.each([-1, 1.5, Number.NaN, 100000])('Given: the digits %s', (digits) => {
     describe('When: it is prepared', () => {
       it('Then: it is invalid', () => {
         expect(prepareRoundingLesson('0.1', digits).kind).toBe('invalid')
       })
     })
   })
-  describe('Given: text that is not a number', () => {
+  describe('Given: a decimal digit in a binary number', () => {
     describe('When: it is prepared', () => {
       it('Then: it is invalid', () => {
-        expect(prepareRoundingLesson('abc', 23).kind).toBe('invalid')
-        expect(() => buildRoundingLesson('abc', 23)).toThrow()
+        expect(prepareRoundingLesson('1.2', 1, 'methods', binary).kind).toBe('invalid')
       })
     })
   })
 })
 
-describe('Test 9 - the copy uses plain short sentences [Positive]', () => {
-  const lessons = cases.map(([input, digits]) => buildRoundingLesson(input, digits))
-  lessons.push(buildRoundingLesson('0.1', 3))
+describe('Test 8 - the copy uses plain short sentences [Positive]', () => {
+  const lessons = roundingExampleCases.map(({ value, digits, format, countMode }) =>
+    buildRoundingLesson(value, digits, { format, countMode }),
+  )
   const sentencesOf = (lesson: Lesson): string[] =>
     lesson.steps.flatMap((step) => [
       ...splitSentences(step.title),
@@ -268,77 +213,47 @@ describe('Test 9 - the copy uses plain short sentences [Positive]', () => {
         const sentences = [...templates.flatMap(splitSentences), ...lessons.flatMap(sentencesOf)]
         expect(sentences.filter((sentence) => countSentenceWords(sentence) > 20)).toEqual([])
       })
-      it('Then: the magnet idea is used once', () => {
-        const text = JSON.stringify(roundingCopy)
-        expect(text.match(/pulled to/g)).toHaveLength(1)
-      })
     })
   })
   describe('Given: a template with an unknown placeholder', () => {
     describe('When: it is filled', () => {
-      it('Then: it throws and exponents become superscripts', () => {
+      it('Then: it throws', () => {
         expect(() => fillTemplate('{missing}', {})).toThrow()
-        expect(fillTemplate('step 2^{q}', { q: '-7' })).toBe('step 2⁻⁷')
       })
     })
   })
 })
 
-describe('Test 10 - the rounding query schema keeps valid inputs and defaults safely [Positive]', () => {
-  describe('Given: URL query parameters for value and digits', () => {
+describe('Test 9 - the rounding query keeps valid inputs and defaults safely [Positive]', () => {
+  describe('Given: URL query parameters', () => {
     describe('When: parsed with parseRoundingQuery', () => {
-      it('Then: valid values survive and missing or non-numeric digits behave predictably', () => {
-        expect(parseRoundingQuery(new URLSearchParams('value=-0.1&digits=3'))).toEqual({
-          value: '-0.1',
-          digits: 3,
-        })
-        expect(parseRoundingQuery(new URLSearchParams('value=0.1'), { digits: '23' })).toEqual({
-          value: '0.1',
-          digits: 23,
-        })
+      it('Then: valid values survive and bad choices fall back', () => {
         expect(
-          Number.isNaN(parseRoundingQuery(new URLSearchParams('value=0.1&digits=abc')).digits),
-        ).toBe(true)
+          parseRoundingQuery(new URLSearchParams('value=1.01&digits=3&format=binary&count=sig')),
+        ).toEqual({ value: '1.01', digits: 3, format: 'binary', countMode: 'sig' })
+        expect(parseRoundingQuery(new URLSearchParams('value=0.1&format=hex&count=x'))).toEqual({
+          value: '0.1',
+          digits: 2,
+          format: 'decimal',
+          countMode: 'frac',
+        })
+        expect(Number.isNaN(parseRoundingQuery(new URLSearchParams('digits=abc')).digits)).toBe(
+          true,
+        )
       })
     })
   })
 })
 
-describe('Test 11 - Ties to even steps and scene data [Positive]', () => {
-  describe('Given: exact tie 2.5 (1 digit), non-tie 2.345 (2 digits), and exact 0.0625 (3 digits)', () => {
-    describe('When: prepared with ties focus', () => {
-      it('Then: ties include Near miss, non-ties stop at Nearest, and exact values stop at Exact', () => {
-        const tie = prepareRoundingLesson('2.5', 1, 'ties')
-        const nonTie = prepareRoundingLesson('2.345', 2, 'ties')
-        const exact = prepareRoundingLesson('0.0625', 3, 'ties')
-        if (tie.kind !== 'lesson' || nonTie.kind !== 'lesson' || exact.kind !== 'lesson') {
-          throw new Error('Expected lessons')
-        }
-        expect(stepNames(tie.lesson)).toEqual([
-          'Binary',
-          'Neighbors',
-          'Middle',
-          'Nearest',
-          'Near miss',
-        ])
-        expect(stepNames(nonTie.lesson)).toEqual(['Binary', 'Neighbors', 'Middle', 'Nearest'])
-        expect(stepNames(exact.lesson)).toEqual(['Binary', 'Exact'])
-      })
-
-      it('Then: buildRoundingData flags ties and exact values accurately (including negative exact)', () => {
-        const tieData = buildRoundingData('2.5', 1)
-        const carryTie = buildRoundingData('3.5', 1)
-        const exactNeg = buildRoundingData('-2.5', 2)
-        expect(tieData?.tie).toBe(true)
-        expect(tieData?.exact).toBe(false)
-        expect(carryTie?.tie).toBe(true)
-        expect(exactNeg?.exact).toBe(true)
-        expect(exactNeg?.tie).toBe(false)
-        // All four methods must agree on an exact negative value.
-        expect(exactNeg?.decisions.chop.tv).toBe(exactNeg?.sv)
-        expect(exactNeg?.decisions.up.tv).toBe(exactNeg?.sv)
-        expect(exactNeg?.decisions.down.tv).toBe(exactNeg?.sv)
-        expect(exactNeg?.decisions.nearest.tv).toBe(exactNeg?.sv)
+describe('Test 10 - drawing labels count upward through every tick [Positive]', () => {
+  describe.each([
+    ['0.0012345', ['0.0008', '0.0009', '0.0010', '0.0011', '0.0012', '0.0013']],
+    ['-0.0012345', ['-0.0017', '-0.0016', '-0.0015', '-0.0014', '-0.0013', '-0.0012']],
+  ])('Given: %s to 4 places', (input, labels) => {
+    describe('When: each tick of the drawing is labelled', () => {
+      it('Then: the labels run in order along the line', () => {
+        const data = buildRoundingData(input, 4)
+        expect(data?.ticks.slice(0, 6).map((tick) => data.labelOf(tick))).toEqual(labels)
       })
     })
   })

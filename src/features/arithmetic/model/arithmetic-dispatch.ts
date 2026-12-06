@@ -1,8 +1,12 @@
 import { z } from 'zod'
-import { type RoundingMode, roundingModes } from '../../../entities/ieee754'
+import { formatShortestDecimal, type RoundingMode, roundingModes } from '../../../entities/ieee754'
 import { modeLabels } from '../../../entities/lesson'
 import type { Lesson } from '../../../shared/lib/lesson'
-import { roundingModeSchema } from '../../../shared/lib/validation'
+import {
+  type AdditionMethod,
+  additionMethodSchema,
+  roundingModeSchema,
+} from '../../../shared/lib/validation'
 import { prepareAddLesson } from './add'
 import { prepareMultiplyLesson } from './multiply'
 import type { ArithOperation } from './operand-rules'
@@ -28,6 +32,7 @@ export const prepareArithLesson = (
   b: string,
   op: ArithOperation,
   mode: RoundingMode,
+  method: AdditionMethod = 'no-grs',
 ): ArithPreparation => {
   const special = classifySpecialRule(a, b, op, mode)
   if (special.kind === 'invalid') return special
@@ -38,7 +43,7 @@ export const prepareArithLesson = (
     }
   }
   const prepared =
-    op === 'add' ? prepareAddLesson(a, b, mode, true) : prepareMultiplyLesson(a, b, mode)
+    op === 'add' ? prepareAddLesson(a, b, mode, true, method) : prepareMultiplyLesson(a, b, mode)
   if (prepared.kind === 'lesson') {
     return {
       kind: 'lesson',
@@ -54,7 +59,7 @@ export const prepareArithLesson = (
 export const parseArithmeticQuery = (
   parameters: URLSearchParams,
   defaults: { a?: string; b?: string; mode?: string } = {},
-): { a: string; b: string; mode: RoundingMode } => {
+): { a: string; b: string; mode: RoundingMode; method: AdditionMethod } => {
   const fallbackA = defaults.a ?? '12.375'
   const fallbackB = defaults.b ?? '0.1'
   const fallbackMode = roundingModeSchema.catch('nearest').parse(defaults.mode)
@@ -62,13 +67,25 @@ export const parseArithmeticQuery = (
     a: z.string().catch(fallbackA),
     b: z.string().catch(fallbackB),
     mode: roundingModeSchema.catch(fallbackMode),
+    method: additionMethodSchema.catch('no-grs'),
   })
   return schema.parse({
     a: parameters.get('a') ?? undefined,
     b: parameters.get('b') ?? undefined,
     mode: parameters.get('mode') ?? undefined,
+    method: parameters.get('method') ?? undefined,
   })
 }
+
+const additionMethodNotes: Record<AdditionMethod, string> = {
+  'no-grs': 'No guard bits: the shifted operand is rounded to 24 bits before adding.',
+  exact: 'Exact method: every shifted bit is kept, and the sum is rounded once after adding.',
+}
+
+export const additionMethodOptions: readonly { value: AdditionMethod; label: string }[] = [
+  { value: 'no-grs', label: 'Round before add (no guard bits)' },
+  { value: 'exact', label: 'Exact (round after add)' },
+]
 
 export type ResolvedArithmetic =
   | {
@@ -86,15 +103,12 @@ export const resolveArithmeticLesson = (
   defaults: Record<string, string>,
   operation: ArithOperation,
 ): ResolvedArithmetic => {
-  const { a, b, mode } = parseArithmeticQuery(parameters, defaults)
-  const prepared = prepareArithLesson(a, b, operation, mode)
+  const { a, b, mode, method } = parseArithmeticQuery(parameters, defaults)
+  const prepared = prepareArithLesson(a, b, operation, mode, method)
   if (prepared.kind !== 'lesson') {
     return { ok: false, error: prepared.error }
   }
-  const watchOut =
-    operation === 'add'
-      ? ['No guard bits: the shifted operand is rounded to 24 bits before adding.']
-      : []
+  const watchOut = operation === 'add' ? [additionMethodNotes[method]] : []
   const { bits, hex } = prepared.lesson
   return {
     ok: true,
@@ -104,7 +118,7 @@ export const resolveArithmeticLesson = (
     copyResult: {
       spacedBinary: `${bits[0]} ${bits.slice(1, 9)} ${bits.slice(9)}`,
       hex,
-      decimal: hex,
+      decimal: formatShortestDecimal(Number.parseInt(bits, 2)),
     },
   }
 }

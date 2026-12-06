@@ -30,7 +30,7 @@ const buildAllLessons = (): Built[] => {
         storesBits: true,
       })
     } else if (entry.function === 'rounding') {
-      const prepared = prepareRoundingLesson(entry.value, entry.digits)
+      const prepared = prepareRoundingLesson(entry.value, entry.digits, 'methods', entry)
       built.push({
         label: `rounding ${entry.value}`,
         lesson: unwrap(entry.value, prepared),

@@ -1,25 +1,25 @@
 export const roundingCopy = {
-  binary: {
-    title: 'Write the number in binary',
+  digits: {
+    title: 'Split into kept and dropped digits',
     paragraphs: [
-      'Computers keep numbers as binary digits, or bits. We write {abs} as 1.xxx × 2^{e}.',
-      'We keep {digits} {digitWord} after the point. The digits after that are dropped.',
+      'The input is read as a {format} number: {value}.',
+      'We keep {rule}. Everything after that is dropped.',
     ],
-    why: 'Rounding only matters when a number has more digits than the format can hold.',
+    why: 'Rounding only matters when a number has more digits than we can keep.',
   },
   neighbors: {
     title: 'Find the two nearest numbers that fit',
     paragraphs: [
-      'Only some numbers fit in {digits} {digitWord}. The exact value is pulled to one of the two nearest numbers.',
-      'The lower one is L. The higher one is R. They are one step apart, and the step is 2^{q}.',
+      'Only some numbers fit the rule. The exact value is pulled to one of the two nearest.',
+      'The lower one is L. The higher one is R. They are one step apart: {step}.',
     ],
     why: 'No other number that fits lies between L and R. So the answer must be L or R.',
   },
   middle: {
     title: 'Find the middle and compare',
     paragraphs: [
-      'The middle M sits halfway between L and R. We compare the dropped digits with half.',
-      'Half means 1000… after the kept digits. The dropped digits are below half, exactly half, or above half.',
+      'The middle M sits halfway between L and R. We compare the dropped part with half.',
+      'The dropped part is below half, exactly half, or above half.',
     ],
     why: 'Which side of the middle the value sits on decides the nearest neighbor.',
   },
@@ -51,7 +51,7 @@ export const roundingCopy = {
     title: 'Round to nearest, ties to even',
     paragraphs: [
       'Pick the neighbor that is closer to the exact value.',
-      'If the dropped digits are exactly half, pick the neighbor whose last bit is 0.',
+      'If the dropped part is exactly half, pick the neighbor whose last {unit} is even.',
     ],
     why: 'Always rounding the same way would drift the answer. Ties to even evens out the errors.',
   },
@@ -66,7 +66,7 @@ export const roundingCopy = {
   nothing: {
     title: 'Nothing to round',
     paragraphs: [
-      '{abs} fits in {digits} {digitWord} exactly. No digits are dropped.',
+      '{value} already fits the rule: {rule}.',
       'With nothing to drop, every rounding method gives the same answer.',
     ],
     why: 'Rounding only changes a number that does not fit.',

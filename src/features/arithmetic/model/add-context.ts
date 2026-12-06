@@ -11,6 +11,7 @@ import {
   toBinaryField,
 } from '../../../entities/ieee754'
 import { type RoundInfo, roundInfoOf } from '../../../entities/lesson'
+import type { AdditionMethod } from '../../../shared/lib/validation'
 import {
   type AddTrace,
   addTrace,
@@ -34,7 +35,8 @@ export type AddContext = {
   result: ArithmeticResult
   operands: [Magnitude, Magnitude]
   align: AlignTrace
-  rounding: OperandRounding
+  method: AdditionMethod
+  rounding: OperandRounding | null
   grid: AlignTrace
   add: AddTrace
   normalize: NormalizeTrace
@@ -48,7 +50,7 @@ export type AddContext = {
 
 export type AddBase = Pick<
   AddContext,
-  'a' | 'b' | 'mode' | 'result' | 'operands' | 'align' | 'rounding' | 'grid' | 'add'
+  'a' | 'b' | 'mode' | 'method' | 'result' | 'operands' | 'align' | 'rounding' | 'grid' | 'add'
 >
 
 export type ZeroContext = AddBase
@@ -77,6 +79,16 @@ const stepValues = (
   return step.values
 }
 
+const verifyOperandRoundingAgainstCore = (
+  result: ArithmeticResult,
+  rounding: OperandRounding,
+): void => {
+  const roundValues = stepValues(result, 'round-operand')
+  crossCheck(roundValues.roundedBits === rounding.roundedBits, 'the rounded operand differs')
+  crossCheck(roundValues.remainderClass === rounding.remainderClass, 'the dropped part differs')
+  crossCheck(roundValues.increment === rounding.incremented, 'the operand rounding differs')
+}
+
 const verifyAlignAgainstCore = (context: AddBase): void => {
   const { result, align, rounding, add } = context
   const alignValues = stepValues(result, 'align')
@@ -92,10 +104,7 @@ const verifyAlignAgainstCore = (context: AddBase): void => {
       toBinaryField(align.high.label === 'B' ? align.highAligned : align.lowAligned, align.width),
     'aligned B differs from the core',
   )
-  const roundValues = stepValues(result, 'round-operand')
-  crossCheck(roundValues.roundedBits === rounding.roundedBits, 'the rounded operand differs')
-  crossCheck(roundValues.remainderClass === rounding.remainderClass, 'the dropped part differs')
-  crossCheck(roundValues.increment === rounding.incremented, 'the operand rounding differs')
+  if (rounding) verifyOperandRoundingAgainstCore(result, rounding)
   const addValues = stepValues(result, 'add')
   crossCheck(
     addValues.sumBits === toBinaryField(add.sum, add.columns),
@@ -132,9 +141,10 @@ export const classifyAdd = (
   b: string,
   mode: RoundingMode,
   extended = false,
+  method: AdditionMethod = 'no-grs',
 ): AddClassification => {
   assertRoundingMode(mode)
-  const computed = arithmetic(operandInputOf(a), operandInputOf(b), 'add', mode, 'no-grs')
+  const computed = arithmetic(operandInputOf(a), operandInputOf(b), 'add', mode, method)
   if (!computed.ok) return { kind: 'invalid', error: computed.error }
   const result = computed.value
   const [left, right] = result.operands
@@ -143,12 +153,14 @@ export const classifyAdd = (
   const magnitudeA = operandOf('A', left.decoded)
   const magnitudeB = operandOf('B', right.decoded)
   const align = alignTrace(magnitudeA, magnitudeB)
-  const { rounding, grid } = roundShiftedOperand(align, mode)
+  const { rounding, grid } =
+    method === 'no-grs' ? roundShiftedOperand(align, mode) : { rounding: null, grid: align }
   const add = addTrace(grid)
   const base: AddBase = {
     a: a.trim(),
     b: b.trim(),
     mode,
+    method,
     result,
     operands: [magnitudeA, magnitudeB],
     align,
@@ -178,7 +190,7 @@ export const classifyAdd = (
     normalize,
     encoding,
     roundInfo: roundInfoOf(encoding),
-    exact: encoding.remainderClass === 'exact' && !rounding.inexact,
+    exact: encoding.remainderClass === 'exact' && !rounding?.inexact,
     bits: result.bits.toString(2).padStart(32, '0'),
     biased: decoded.exponentField,
     finalExponent: decoded.exponentField - 127,

@@ -28,6 +28,14 @@ export const addCopy = {
     ],
     why: 'Shifting changes place values, not the number. Digits pushed past 24 places do not fit. The next step deals with them.',
   },
+  alignExact: {
+    title: 'Line up the exponents',
+    paragraphs: [
+      'Numbers can only be added when their place values match.',
+      'Shift the smaller number right. Each place shifted adds 1 to its exponent.',
+    ],
+    why: 'Shifting changes place values, not the number. The exact method keeps every digit, so it rounds only once, after adding.',
+  },
   roundOperand: {
     title: 'Round {low} back to 24 digits',
     paragraphs: [

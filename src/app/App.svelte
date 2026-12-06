@@ -32,7 +32,7 @@ let lastIdentity = routeIdentityOf(readShellRoute())
 
 $effect(() => {
   if (shellRoute.kind === 'redirect') {
-    window.location.hash = shellRoute.to
+    window.location.replace(shellRoute.to)
   }
 })
 

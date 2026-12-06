@@ -230,11 +230,18 @@ export const folders: readonly FolderMeta[] = [
             params: { value: '-2.345', digits: '2' },
           },
           {
-            label: '0.1 (4 digits)',
-            description: 'Binary fraction rounding',
+            label: '1.0111 binary (3 bits)',
+            description: 'Binary tie, rounds up to even',
             folder: 'rounding',
             lesson: 'methods',
-            params: { value: '0.1', digits: '4' },
+            params: { value: '1.0111', digits: '3', format: 'binary' },
+          },
+          {
+            label: '12345 (2 significant)',
+            description: 'Digits left of the point',
+            folder: 'rounding',
+            lesson: 'methods',
+            params: { value: '12345', digits: '2', count: 'sig' },
           },
         ],
       },
@@ -247,7 +254,7 @@ export const folders: readonly FolderMeta[] = [
         description: 'See how exact halfway ties pick the neighbor whose last kept digit is even.',
         level: 'Intermediate',
         kind: 'rounding',
-        defaults: { value: '2.5', digits: '1' },
+        defaults: { value: '2.5', digits: '0' },
         learn: [
           'How to spot an exact halfway midpoint',
           'Why ties-to-even avoids long-run bias',
@@ -255,25 +262,25 @@ export const folders: readonly FolderMeta[] = [
         ],
         examples: [
           {
-            label: '2.5 (1 digit)',
+            label: '2.5 (0 digits)',
             description: 'Exact tie rounds to 2 (even)',
             folder: 'rounding',
             lesson: 'ties',
-            params: { value: '2.5', digits: '1' },
+            params: { value: '2.5', digits: '0' },
           },
           {
-            label: '3.5 (1 digit)',
+            label: '3.5 (0 digits)',
             description: 'Exact tie rounds to 4 (even)',
             folder: 'rounding',
             lesson: 'ties',
-            params: { value: '3.5', digits: '1' },
+            params: { value: '3.5', digits: '0' },
           },
           {
-            label: '0.0625 (3 digits)',
-            description: 'Binary tie in fraction',
+            label: '1.0101 binary (3 bits)',
+            description: 'Binary tie that keeps the even bit',
             folder: 'rounding',
             lesson: 'ties',
-            params: { value: '0.0625', digits: '3' },
+            params: { value: '1.0101', digits: '3', format: 'binary' },
           },
         ],
       },
@@ -289,10 +296,10 @@ export const folders: readonly FolderMeta[] = [
         id: 'arithmetic/add',
         folder: 'arithmetic',
         lesson: 'add',
-        title: 'Add (no guard bits)',
+        title: 'Add',
         shortTitle: 'Add',
         description:
-          'Align exponents, round the shifted operand to 24 bits, add or subtract, and normalize.',
+          'Align exponents, add or subtract with the chosen method, normalize, and round.',
         level: 'Intermediate',
         kind: 'arithmetic',
         defaults: { a: '12.375', b: '0.1', mode: 'nearest' },
@@ -323,6 +330,13 @@ export const folders: readonly FolderMeta[] = [
             folder: 'arithmetic',
             lesson: 'add',
             params: { a: '1', b: '-0.99999994', mode: 'nearest' },
+          },
+          {
+            label: '1 + -0.99999994 (exact)',
+            description: 'Exact method keeps 2^-24',
+            folder: 'arithmetic',
+            lesson: 'add',
+            params: { a: '1', b: '-0.99999994', mode: 'nearest', method: 'exact' },
           },
           {
             label: '10000000000 + 1',
@@ -445,6 +459,8 @@ export const shellHrefForCase = (entry: (typeof lessonCases)[number]): string =>
     return shellLessonHref('rounding', slug, 1, {
       value: entry.value,
       digits: String(entry.digits),
+      format: entry.format,
+      count: entry.countMode,
     })
   }
   const slug = entry.function === 'mul' ? 'multiply' : 'add'

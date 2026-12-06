@@ -13,16 +13,13 @@ export {
   parseRoundingQuery,
   prepareRoundingLesson,
   type ResolvedRounding,
+  type RoundingQuery,
   type RoundingFocus,
   type RoundingLesson,
   type RoundingPreparation,
   resolveRoundingLesson,
 } from './model/rounding'
-export {
-  defaultDigits,
-  maximumDigits,
-  minimumDigits,
-} from './model/rounding-context'
+export { defaultDigits, type RoundingOptions } from './model/rounding-context'
 export { methodLabels, roundingCopy } from './model/rounding-copy'
 export { type RoundingExampleCase, roundingExampleCases } from './model/rounding-examples'
 export { default as NumberLine } from './ui/NumberLine.svelte'

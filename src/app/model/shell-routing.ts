@@ -37,6 +37,8 @@ const redirectArithmetic = (parameters: URLSearchParams): string => {
 }
 
 const legacyRedirectTable: Record<string, (parameters: URLSearchParams) => string> = {
+  '': defaultLessonHref,
+  '/': defaultLessonHref,
   '/learn': defaultLessonHref,
   '/plain': defaultLessonHref,
   '/convert': redirectConvert,
@@ -52,7 +54,7 @@ export const parseShellRoute = (hash: string): ShellRoute => {
   const [path, query = ''] = hash.replace(/^#/, '').split('?', 2)
   const parameters = new URLSearchParams(query)
 
-  if (path === '' || path === '/') return { kind: 'playground' }
+  if (path === '/qa') return { kind: 'playground' }
   if (path === '/cases') return { kind: 'cases' }
 
   const redirect = legacyRedirectTable[path]

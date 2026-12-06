@@ -41,12 +41,14 @@ export const operandsBoard = (context: AddBase, showB: boolean, shifted = 0): Bo
 
 // After the shifted operand is rounded, both operands sit on one 24-bit grid.
 const gridRowFor = (context: AddBase, magnitude: Magnitude): StripRow => {
-  const isRounded = magnitude.label === context.rounding.label && context.rounding.shift > 0
+  const { rounding } = context
+  if (!rounding) return rowFor(context, magnitude, context.align.shift)
+  const isRounded = magnitude.label === rounding.label && rounding.shift > 0
   return {
     label: magnitude.label,
     sign: signSymbol(magnitude.negative),
     exponent: isRounded ? context.align.high.exponent : magnitude.exponent,
-    bits: isRounded ? context.rounding.roundedBits : operandBits(magnitude),
+    bits: isRounded ? rounding.roundedBits : operandBits(magnitude),
     offset: 1,
   }
 }

@@ -1,6 +1,6 @@
 <script lang="ts">
 import { type OperandFormat, operandFormatSchema } from '../../../shared/lib/validation'
-import { arithmeticModeOptions } from '../model/arithmetic-dispatch'
+import { additionMethodOptions, arithmeticModeOptions } from '../model/arithmetic-dispatch'
 import { withoutHexPrefix } from '../model/operand-format'
 
 type Props = {
@@ -9,6 +9,8 @@ type Props = {
   formatA: OperandFormat
   formatB: OperandFormat
   mode: string
+  method: string
+  showMethod: boolean
 }
 let {
   operandA = $bindable(),
@@ -16,6 +18,8 @@ let {
   formatA = $bindable(),
   formatB = $bindable(),
   mode = $bindable(),
+  method = $bindable(),
+  showMethod,
 }: Props = $props()
 
 const baseControl =
@@ -76,3 +80,13 @@ const labelClass = 'inline-flex items-center gap-1 text-xs text-muted'
     {/each}
   </select>
 </label>
+{#if showMethod}
+  <label class={labelClass}>
+    <span class="font-bold">Method</span>
+    <select class="{baseControl} [field-sizing:content] max-w-[220px]" bind:value={method}>
+      {#each additionMethodOptions as option (option.value)}
+        <option value={option.value}>{option.label}</option>
+      {/each}
+    </select>
+  </label>
+{/if}

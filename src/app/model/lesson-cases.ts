@@ -1,4 +1,4 @@
-import type { RoundingMode } from '../../entities/ieee754'
+import type { DigitCountMode, NumberFormat, RoundingMode } from '../../entities/ieee754'
 import { arithmeticExampleCases, type ArithmeticVariant } from '../../features/arithmetic'
 import { convertExampleCases } from '../../features/conversion'
 import { roundingExampleCases } from '../../features/rounding'
@@ -39,6 +39,8 @@ export type RoundingCase = {
   function: 'rounding'
   group: 'Rounding'
   value: string
+  format: NumberFormat
+  countMode: DigitCountMode
   digits: number
   expected: Record<RoundingMode, string>
   note?: string
@@ -73,6 +75,8 @@ export const lessonCases: readonly LessonCase[] = [
       function: 'rounding',
       group: 'Rounding',
       value: entry.value,
+      format: entry.format,
+      countMode: entry.countMode,
       digits: entry.digits,
       expected: entry.expected,
       note: entry.note,
@@ -105,7 +109,10 @@ export const roundingCases = (): RoundingCase[] =>
 
 export const caseLabelOf = (entry: LessonCase): string => {
   if (entry.function === 'convert') return `${entry.value} [${entry.mode}]`
-  if (entry.function === 'rounding') return `${entry.value}, ${entry.digits} digits`
+  if (entry.function === 'rounding') {
+    const count = entry.countMode === 'sig' ? 'significant digits' : 'digits after the point'
+    return `${entry.value} (${entry.format}), ${entry.digits} ${count}`
+  }
   const sign = entry.function === 'add' ? '+' : '×'
   return `${entry.a} ${sign} ${entry.b} [${entry.mode}]`
 }

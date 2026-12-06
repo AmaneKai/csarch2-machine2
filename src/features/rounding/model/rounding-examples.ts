@@ -1,52 +1,48 @@
-import type { RoundingMode } from '../../../entities/ieee754'
+import type { DigitCountMode, NumberFormat, RoundingMode } from '../../../entities/ieee754'
 
 export type RoundingExampleCase = {
   value: string
+  format: NumberFormat
+  countMode: DigitCountMode
   digits: number
   expected: Record<RoundingMode, string>
   note?: string
 }
 
+const example = (
+  value: string,
+  format: NumberFormat,
+  digits: number,
+  [chop, up, down, nearest]: [string, string, string, string],
+  note?: string,
+  countMode: DigitCountMode = 'frac',
+): RoundingExampleCase => ({
+  value,
+  format,
+  countMode,
+  digits,
+  expected: { chop, up, down, nearest },
+  note,
+})
+
 export const roundingExampleCases: readonly RoundingExampleCase[] = [
-  {
-    value: '0.1',
-    digits: 23,
-    expected: { chop: '0x3DCCCCCC', up: '0x3DCCCCCD', down: '0x3DCCCCCC', nearest: '0x3DCCCCCD' },
-  },
-  {
-    value: '-0.1',
-    digits: 23,
-    expected: { chop: '0xBDCCCCCC', up: '0xBDCCCCCC', down: '0xBDCCCCCD', nearest: '0xBDCCCCCD' },
-    note: 'negative',
-  },
-  {
-    value: '16777217',
-    digits: 23,
-    expected: { chop: '0x4B800000', up: '0x4B800001', down: '0x4B800000', nearest: '0x4B800000' },
-    note: 'a tie, goes to even',
-  },
-  {
-    value: '16777219',
-    digits: 23,
-    expected: { chop: '0x4B800001', up: '0x4B800002', down: '0x4B800001', nearest: '0x4B800002' },
-    note: 'a tie, goes to even',
-  },
-  {
-    value: '12.375',
-    digits: 23,
-    expected: { chop: '0x41460000', up: '0x41460000', down: '0x41460000', nearest: '0x41460000' },
-    note: 'exact, all four agree',
-  },
-  {
-    value: '16777215.5',
-    digits: 23,
-    expected: { chop: '0x4B7FFFFF', up: '0x4B800000', down: '0x4B7FFFFF', nearest: '0x4B800000' },
-    note: 'rounding carries',
-  },
-  {
-    value: '0.1',
-    digits: 3,
-    expected: { chop: '0x3DC00000', up: '0x3DD00000', down: '0x3DC00000', nearest: '0x3DD00000' },
-    note: '3 digits, easy to read',
-  },
+  example('1.0101', 'binary', 3, ['1.010', '1.011', '1.010', '1.010'], 'a tie, goes to even'),
+  example('1.0111', 'binary', 3, ['1.011', '1.100', '1.011', '1.100'], 'a tie, goes to even'),
+  example('-1.0111', 'binary', 3, ['-1.011', '-1.011', '-1.100', '-1.100'], 'negative tie'),
+  example('1.0110101', 'binary', 4, ['1.0110', '1.0111', '1.0110', '1.0111']),
+  example('1.1111', 'binary', 3, ['1.111', '10.000', '1.111', '10.000'], 'rounding carries'),
+  example('1.1', 'binary', 5, ['1.10000', '1.10000', '1.10000', '1.10000'], 'exact'),
+  example('2.345', 'decimal', 2, ['2.34', '2.35', '2.34', '2.34']),
+  example('2.355', 'decimal', 2, ['2.35', '2.36', '2.35', '2.36'], 'a tie, goes to even'),
+  example('-7.8', 'decimal', 0, ['-7', '-7', '-8', '-8'], 'negative'),
+  example('12345', 'decimal', 2, ['12000', '13000', '12000', '12000'], 'significant digits', 'sig'),
+  example(
+    '0.0012345',
+    'decimal',
+    2,
+    ['0.0012', '0.0013', '0.0012', '0.0012'],
+    'significant digits',
+    'sig',
+  ),
+  example('0', 'decimal', 3, ['0.000', '0.000', '0.000', '0.000'], 'zero'),
 ]

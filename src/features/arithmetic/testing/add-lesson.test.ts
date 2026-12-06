@@ -411,11 +411,13 @@ describe('Test 9 - hex operands and the arithmetic query parser [Positive]', () 
           a: '12.375',
           b: '-0.1',
           mode: 'up',
+          method: 'no-grs',
         })
         expect(parseArithmeticQuery(new URLSearchParams('a=1&b=2&mode=bogus'))).toEqual({
           a: '1',
           b: '2',
           mode: 'nearest',
+          method: 'no-grs',
         })
       })
     })

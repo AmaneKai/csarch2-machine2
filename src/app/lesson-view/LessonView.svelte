@@ -275,7 +275,7 @@ const roundingFocus = $derived<RoundingFocus>(meta.lesson === 'ties' ? 'ties' : 
 const roundingData = $derived.by(() => {
   if (stableMeta.kind !== 'rounding') return null
   const query = parseRoundingQuery(stableParams, stableMeta.defaults)
-  return buildRoundingData(query.value, query.digits)
+  return buildRoundingData(query.value, query.digits, query)
 })
 // The decimal lesson and the special-value lessons all draw their stage with the same stations.
 const stationScene = $derived.by(() => {

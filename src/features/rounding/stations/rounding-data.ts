@@ -1,140 +1,107 @@
-import { classifyRoundingInput } from '../model/rounding-context'
+import {
+  classifyRoundingInput,
+  coordinateOf,
+  decimalTextOf,
+  middleTextOf,
+  type RoundingContext,
+  type RoundingOptions,
+  signedText,
+  unitsAt,
+} from '../model/rounding-context'
 
 export type Method = 'chop' | 'up' | 'down' | 'nearest'
 export const methods: Method[] = ['chop', 'up', 'down', 'nearest']
 
-/** The sample's blocks have room for this many kept digits. */
-export const keptCapacity = 4
+export const keptCapacity = 5
 export const droppedCells = 5
+const labelCapacity = 12
 
 export type Decision = { tv: number; isR: boolean; tie: boolean }
 
-/**
- * Everything the four drawings need, rebuilt from the engine's rounding context. The sample works
- * on the significand 1.xxx, so the line shows the significand and the sign is applied to the
- * neighbors. Doubles are exact here: the digits shown never exceed a few dozen bits.
- */
 export type RoundingData = {
-  n: number
-  /**
-   * The line is drawn on the significand 1.xxx, but every printed number is the real value: the
-   * significand times 2 to this power. 2.345 is 1.172516 × 2¹, so the line reads 2.345, not 1.17.
-   */
-  exponent: number
+  base: 2 | 10
+  quantumExponent: number
+  negative: boolean
   sign: 1 | -1
-  s: number
-  sv: number
-  bits: string
+  keptDigits: string
+  droppedDigits: string
   endless: boolean
-  Lm: number
-  Rm: number
-  M: number
+  sv: number
   d: number
-  ticks: number[]
-  min: number
-  max: number
   lo: number
   hi: number
   mid: number
-  /** Nothing is dropped: the value already fits, so L is the answer for every method. */
+  ticks: number[]
   exact: boolean
-  /** The dropped part is exactly half a step, so nearest needs the even rule. */
   tie: boolean
+  relation: RoundingContext['relation']
   decisions: Record<Method, Decision>
+  valueText: string
+  midText: string
+  labelOf: (coordinate: number) => string
+  decimalOf: (coordinate: number) => string
+  digitsOf: (coordinate: number) => string
+  isEven: (coordinate: number) => boolean
 }
 
-const step = (n: number, value: number): number => 2 ** (Math.floor(Math.log2(value) + 1e-9) - n)
-const nextUp = (n: number, value: number): number => value + step(n, value)
-const prevDown = (n: number, value: number): number => {
-  const exponent = Math.floor(Math.log2(value) + 1e-9)
-  const isPower = Math.abs(value - 2 ** exponent) < 1e-12
-  return isPower ? value - step(n, value) / 2 : value - step(n, value)
-}
+const keptDigitsOf = (context: RoundingContext): string =>
+  context.keptUnits.toString(context.base).padStart(Math.max(1, 1 - context.quantumExponent), '0')
 
-export const buildRoundingData = (input: string, digits: number): RoundingData | null => {
-  if (digits < 1 || digits > keptCapacity) return null
-  const classified = classifyRoundingInput(input, digits)
+const fitsDrawing = (context: RoundingContext, keptDigits: string): boolean =>
+  keptDigits.length <= keptCapacity &&
+  context.ticks.every((tick) => tick.valueLabel.length <= labelCapacity)
+
+export const buildRoundingData = (
+  input: string,
+  digits: number,
+  options: RoundingOptions = {},
+): RoundingData | null => {
+  const classified = classifyRoundingInput(input, digits, options)
   if (classified.kind !== 'rounding') return null
   const context = classified.context
-  const n = digits
-  const bits = (context.keptFraction + context.droppedDigits).padEnd(n + droppedCells, '0')
-  const sign = context.negative ? -1 : 1
-  const M = Number.parseInt(`1${context.keptFraction}`, 2)
-  const scale = 2 ** n
-  const Lm = M / scale
-  const Rm = (M + 1) / scale
-  let d = 0
-  context.droppedDigits.split('').forEach((digit, index) => {
-    if (digit === '1') d += 2 ** -(index + 1)
-  })
-  if (context.droppedMore && context.droppedDigits.length > 0)
-    d += 2 ** -(context.droppedDigits.length + 1)
-  const s = Lm + d / scale
+  const keptDigits = keptDigitsOf(context)
+  if (!fitsDrawing(context, keptDigits)) return null
 
-  const ticksUp: number[] = [Lm, Rm]
-  let walker = Lm
-  for (let count = 0; count < 4; count += 1) {
-    walker = prevDown(n, walker)
-    ticksUp.unshift(walker)
-  }
-  walker = Rm
-  for (let count = 0; count < 3; count += 1) {
-    walker = nextUp(n, walker)
-    ticksUp.push(walker)
-  }
-  const ticks = sign > 0 ? ticksUp : ticksUp.map((value) => -value).reverse()
-  const lo = sign > 0 ? Lm : -Rm
-  const hi = sign > 0 ? Rm : -Lm
-
+  const { negative, exact, droppedRatio } = context
+  const nearZero = 0
+  const away = exact ? 0 : coordinateOf(negative, 1)
+  const lo = negative ? away : nearZero
+  const hi = negative ? nearZero : away
   const decide = (method: Method): Decision => {
-    if (context.exact) {
-      return { tv: sign * Lm, isR: false, tie: false }
-    }
-    let tv: number
-    if (method === 'chop') tv = sign > 0 ? lo : hi
-    else if (method === 'up') tv = hi
-    else if (method === 'down') tv = lo
-    else {
-      const tie = Math.abs(d - 0.5) < 1e-9
-      const nearer = tie ? (M % 2 === 0 ? 'L' : 'R') : d < 0.5 ? 'L' : 'R'
-      const magnitude = nearer === 'L' ? Lm : Rm
-      tv = sign > 0 ? magnitude : -magnitude
-    }
+    const result = context.demo.results[method]
     return {
-      tv,
-      isR: Math.abs(Math.abs(tv) - Rm) < 1e-9,
-      tie: method === 'nearest' && Math.abs(d - 0.5) < 1e-9,
-    }
-  }
-  const decisions = Object.fromEntries(methods.map((method) => [method, decide(method)])) as Record<
-    Method,
-    Decision
-  >
-  for (const method of methods) {
-    if (context.results[method].incremented !== decisions[method].isR && !context.exact) {
-      throw new Error(`Internal error: station rounding for ${method} differs from the core`)
+      tv: result.incremented ? away : nearZero,
+      isR: result.incremented,
+      tie: method === 'nearest' && context.relation === 'half',
     }
   }
   return {
-    n,
-    exponent: context.exponent,
-    sign,
-    s,
-    sv: sign * s,
-    bits,
-    endless: context.droppedMore,
-    Lm,
-    Rm,
-    M,
-    d,
-    ticks,
-    min: ticks[0],
-    max: ticks[ticks.length - 1],
+    base: context.base,
+    quantumExponent: context.quantumExponent,
+    negative,
+    sign: negative ? -1 : 1,
+    keptDigits,
+    droppedDigits: context.demo.droppedDigits.slice(0, droppedCells).padEnd(droppedCells, '0'),
+    endless: context.demo.droppedDigits.length > droppedCells,
+    sv: context.valueCoordinate,
+    d: droppedRatio,
     lo,
     hi,
     mid: (lo + hi) / 2,
-    exact: context.exact,
-    tie: !context.exact && Math.abs(d - 0.5) < 1e-9,
-    decisions,
+    ticks: context.ticks.map((tick) => tick.value),
+    exact,
+    tie: context.relation === 'half',
+    relation: context.relation,
+    decisions: Object.fromEntries(methods.map((method) => [method, decide(method)])) as Record<
+      Method,
+      Decision
+    >,
+    valueText: context.demo.parsedInput,
+    midText: middleTextOf(context),
+    labelOf: (coordinate) => signedText(context, unitsAt(context, coordinate)),
+    decimalOf: (coordinate) => decimalTextOf(context, unitsAt(context, coordinate)),
+    digitsOf: (coordinate) =>
+      unitsAt(context, coordinate).toString(context.base).padStart(keptDigits.length, '0'),
+    isEven: (coordinate) => unitsAt(context, coordinate) % 2n === 0n,
   }
 }

@@ -7,6 +7,7 @@ import {
   row,
   type StepDraft,
 } from '../../../shared/lib/lesson'
+import type { AdditionMethod } from '../../../shared/lib/validation'
 import { addBoard, normalizeBoard, operandsBoard } from './add-board'
 import { type AddBase, type AddContext, classifyAdd, type ZeroContext } from './add-context'
 import { addCopy } from './add-copy'
@@ -60,7 +61,9 @@ export const tailOf = (context: AddContext): TailContext => ({
 })
 
 const roundOperandSteps = (context: AddBase): StepDraft[] =>
-  context.align.shift > 0 ? [buildRoundOperandStep(context)] : []
+  context.rounding && context.align.shift > 0
+    ? [buildRoundOperandStep(context, context.rounding)]
+    : []
 
 const draftsOf = (context: AddContext): StepDraft[] => [
   buildOperandsStep(context),
@@ -136,8 +139,9 @@ export const prepareAddLesson = (
   b: string,
   mode: RoundingMode,
   extended = false,
+  method: AdditionMethod = 'no-grs',
 ): AddPreparation => {
-  const classification = classifyAdd(a, b, mode, extended)
+  const classification = classifyAdd(a, b, mode, extended, method)
   if (classification.kind === 'add')
     return { kind: 'lesson', lesson: lessonOf(classification.context) }
   if (classification.kind === 'zero') {
@@ -163,12 +167,17 @@ const zeroLessonOf = (context: ZeroContext): AddLesson => {
     mode: context.mode,
     bits: context.result.bits.toString(2).padStart(32, '0'),
     hex: context.result.hex,
-    exact: !context.rounding.inexact,
+    exact: !context.rounding?.inexact,
   })
 }
 
-export const buildAddLesson = (a: string, b: string, mode: RoundingMode = 'nearest'): AddLesson => {
-  const preparation = prepareAddLesson(a, b, mode, true)
+export const buildAddLesson = (
+  a: string,
+  b: string,
+  mode: RoundingMode = 'nearest',
+  method: AdditionMethod = 'no-grs',
+): AddLesson => {
+  const preparation = prepareAddLesson(a, b, mode, true, method)
   if (preparation.kind === 'lesson') return preparation.lesson
   const reason = preparation.kind === 'own' ? preparation.reason : preparation.error
   throw new Error(`No add lesson for "${a}" + "${b}": ${reason}`)

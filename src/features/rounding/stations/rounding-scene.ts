@@ -13,7 +13,13 @@ import {
   stopAnimations,
   tweenCube,
 } from '../../../shared/ui/scene-kit'
-import { type Decision, type Method, methods, type RoundingData } from './rounding-data'
+import {
+  type Decision,
+  droppedCells,
+  type Method,
+  methods,
+  type RoundingData,
+} from './rounding-data'
 
 /** The elements of the host component that the scene draws into or toggles. */
 export type RoundingDom = {
@@ -77,7 +83,20 @@ const pillarTop = 22
 const ballTop = pillarTop + ballRadius
 const lineOrigin = { x: 100, y: 40, len: 14 }
 const tankOrigin = { x: 110, y: 20, length: 7, height: 10 }
-const places = ['1', '½', '¼', '⅛', '1/16', '1/32', '1/64', '1/128', '1/256', '1/512']
+const relationText = {
+  exact: 'none',
+  'below-half': 'below half',
+  half: 'exactly half · a tie!',
+  'above-half': 'above half',
+} as const
+const binaryFractions = ['½', '¼', '⅛']
+
+const placeLabel = (base: 2 | 10, exponent: number): string => {
+  if (exponent >= 0)
+    return exponent > 6 ? `${base}${superscript(exponent)}` : String(base ** exponent)
+  if (base === 2) return binaryFractions[-exponent - 1] ?? `2${superscript(exponent)}`
+  return exponent >= -2 ? `0.${'1'.padStart(-exponent, '0')}` : `10${superscript(exponent)}`
+}
 
 const trim = (value: number): string => String(Number.parseFloat(value.toFixed(6)))
 const format = (value: number): string => (value < -1e-12 ? '−' : '') + trim(Math.abs(value))
@@ -91,16 +110,12 @@ export const createRoundingStations = (
   focus: RoundingFocus = 'methods',
 ) => {
   const m = data
-  /** Labels print the real value, not the significand the line is drawn on. */
-  const formatReal = (value: number): string => format(value * 2 ** m.exponent)
-  const n = m.n
-  // The last kept bit of each neighbor decides a tie. Carry-out (10.00…) also ends in 0.
-  const lastBit = (value: number): number => Math.round(Math.abs(value) * 2 ** n) % 2
-  const even = lastBit(m.lo) === 0 ? m.lo : m.hi
+  const formatReal = (value: number): string => m.labelOf(value)
+  const n = m.keptDigits.length
+  const unitWord = m.base === 2 ? 'bit' : 'digit'
+  const even = m.isEven(m.lo) ? m.lo : m.hi
   const odd = even === m.lo ? m.hi : m.lo
-  // A hair past the middle, toward the neighbor that lost the tie.
   const nudged = m.mid + (odd > m.mid ? 1 : -1) * 0.14 * (m.hi - m.lo)
-  const keptEnd = n
   let digitCubes: Cube[] = []
   let digitCaption: SVGElement
   let resultCubes: Record<string, Cube> & { bits?: Cube[] } = {}
@@ -129,14 +144,6 @@ export const createRoundingStations = (
   }
   let stepNote: SVGElement
   let tank: { g: SVGElement; l: SVGElement; r: SVGElement; t: SVGElement }
-
-  const binaryMagnitude = (integer: number): string =>
-    integer === 2 ** (n + 1)
-      ? `10.${'0'.repeat(n)}`
-      : `1.${(integer - 2 ** n).toString(2).padStart(n, '0')}`
-  const powerText = m.exponent === 0 ? '' : ` × 2${superscript(m.exponent)}`
-  const bitsText = (value: number): string =>
-    `${value < 0 ? '− ' : '+ '}${binaryMagnitude(Math.round(Math.abs(value) * 2 ** n))}${powerText}`
 
   const poly = (points: number[][], fill: string, parent: Element): SVGElement =>
     create(
@@ -182,27 +189,26 @@ export const createRoundingStations = (
     digitCubes = []
     const originX = 90
     const originY = 34
-    slabRow(svg, originX, originY, 0, keptEnd)
+    slabRow(svg, originX, originY, 0, n - 1)
     const ghost = create('g', { opacity: 0.55 }, svg)
-    slabRow(ghost, originX, originY, keptEnd + 1, keptEnd + 5)
-    for (let index = 0; index < n + 6; index += 1) {
-      const lead = index === 0
-      const kept = index >= 1 && index <= n
+    slabRow(ghost, originX, originY, n, n + droppedCells - 1)
+    for (let index = 0; index < n + droppedCells; index += 1) {
+      const kept = index < n
       digitCubes.push(
         makeCube(
           svg,
           iso(originX, originY, index, 0),
-          lead ? palette.navy : kept ? palette.frac : palette.neutral,
-          lead ? '1' : m.bits[index - 1],
-          lead ? palette.navyText : kept ? palette.ink : palette.mute,
-          !lead && !kept,
-          places[index],
+          kept ? palette.frac : palette.neutral,
+          kept ? m.keptDigits[index] : m.droppedDigits[index - n],
+          kept ? palette.ink : palette.mute,
+          !kept,
+          placeLabel(m.base, m.quantumExponent + n - 1 - index),
         ),
       )
     }
     const caption = create('g', { opacity: 0 }, svg)
-    const keptSpot = iso(originX, originY, (n + 1) / 2, 0)
-    const droppedSpot = iso(originX, originY, n + 3, 0)
+    const keptSpot = iso(originX, originY, (n - 1) / 2, 0)
+    const droppedSpot = iso(originX, originY, n + 2, 0)
     create(
       'text',
       {
@@ -213,7 +219,7 @@ export const createRoundingStations = (
         fill: palette.fracText,
       },
       caption,
-      `kept (${n} ${n === 1 ? 'digit' : 'digits'})`,
+      `kept ${unitWord}s`,
     )
     create(
       'text',
@@ -228,7 +234,7 @@ export const createRoundingStations = (
       m.exact ? 'none dropped' : 'dropped',
     )
     if (m.endless) {
-      const end = iso(originX, originY, n + 6.3, 0)
+      const end = iso(originX, originY, n + droppedCells + 0.3, 0)
       create('text', { x: end.x, y: end.y + 4, 'font-size': 16, fill: palette.mute }, caption, '…')
     }
     digitCaption = caption
@@ -239,14 +245,15 @@ export const createRoundingStations = (
     svg.innerHTML = ''
     const originX = 70
     const originY = 30
-    slabRow(svg, originX, originY, 0, n + 2)
+    slabRow(svg, originX, originY, 0, n + 1)
     const cells: [string, string, string, string][] = [
       ['sign', palette.sign, '+', 'sign'],
-      ['carry', palette.highlight, '', '2'],
-      ['lead', palette.navy, '1', '1'],
+      ['carry', palette.highlight, '', placeLabel(m.base, m.quantumExponent + n)],
     ]
-    for (let index = 0; index < n; index += 1)
-      cells.push([`b${index}`, palette.frac, '', places[index + 1]])
+    for (let index = 0; index < n; index += 1) {
+      const place = placeLabel(m.base, m.quantumExponent + n - 1 - index)
+      cells.push([`b${index}`, palette.frac, '', place])
+    }
     resultCubes = {}
     cells.forEach(([name, color, text, sub], index) => {
       resultCubes[name] = makeCube(
@@ -254,7 +261,7 @@ export const createRoundingStations = (
         iso(originX, originY, index, 0),
         color,
         text,
-        name === 'lead' ? palette.navyText : palette.ink,
+        palette.ink,
         false,
         sub,
       )
@@ -262,30 +269,25 @@ export const createRoundingStations = (
     resultCubes.bits = Array.from({ length: n }, (_unused, index) => resultCubes[`b${index}`])
   }
   const resultTarget = (isRight: boolean) => {
-    const integer = m.M + (isRight ? 1 : 0)
-    if (integer === 2 ** (n + 1)) return { carry: '1', lead: '0', bits: '0'.repeat(n) }
-    return { carry: '', lead: '1', bits: (integer - 2 ** n).toString(2).padStart(n, '0') }
+    const digits = m.digitsOf(isRight && !m.exact ? m.sign : 0)
+    return digits.length > n
+      ? { carry: digits[0], bits: digits.slice(1) }
+      : { carry: '', bits: digits }
   }
   const setResultInstant = (isRight: boolean): void => {
     const target = resultTarget(isRight)
     resultCubes.sign.t.textContent = m.sign > 0 ? '+' : '−'
     resultCubes.carry.t.textContent = target.carry
-    resultCubes.lead.t.textContent = target.lead
     resultCubes.bits?.forEach((cube, index) => {
       cube.t.textContent = target.bits[index]
     })
-    for (const cube of [
-      resultCubes.sign,
-      resultCubes.carry,
-      resultCubes.lead,
-      ...(resultCubes.bits ?? []),
-    ]) {
+    for (const cube of [resultCubes.sign, resultCubes.carry, ...(resultCubes.bits ?? [])]) {
       cube.sx = 1
       cube.sc = 1
       cube.op = 1
       applyCube(cube)
     }
-    if (target.carry !== '1') {
+    if (target.carry === '') {
       resultCubes.carry.op = 0
       applyCube(resultCubes.carry)
     }
@@ -312,12 +314,9 @@ export const createRoundingStations = (
   }
   const setResult = (isRight: boolean): void => {
     const target = resultTarget(isRight)
-    const list: [Cube, string][] = [
-      ...(resultCubes.bits ?? [])
-        .map((cube, index): [Cube, string] => [cube, target.bits[index]])
-        .reverse(),
-      [resultCubes.lead, target.lead],
-    ]
+    const list: [Cube, string][] = (resultCubes.bits ?? [])
+      .map((cube, index): [Cube, string] => [cube, target.bits[index]])
+      .reverse()
     let count = 0
     for (const [cube, text] of list)
       if (cube.t.textContent !== text) {
@@ -325,9 +324,9 @@ export const createRoundingStations = (
         count += 1
       }
     const carry = resultCubes.carry
-    const want = target.carry === '1'
+    const want = target.carry !== ''
     if (want && carry.op < 0.5) {
-      carry.t.textContent = '1'
+      carry.t.textContent = target.carry
       carry.op = 0
       carry.y -= 28
       applyCube(carry)
@@ -384,9 +383,7 @@ export const createRoundingStations = (
   }
   const barDone = (): void => {
     drawFill(m.d, fillColor())
-    dom.barLabel(
-      `dropped = ${trim(m.d)} step · ${m.d < 0.5 - 1e-9 ? 'below half' : m.d > 0.5 + 1e-9 ? 'above half' : 'exactly half · a tie!'}`,
-    )
+    dom.barLabel(m.exact ? 'nothing dropped' : `dropped part · ${relationText[m.relation]}`)
   }
   const buildTank = (): void => {
     const svg = dom.tankSvg
@@ -518,7 +515,6 @@ export const createRoundingStations = (
       parity: [],
     }
     for (const value of m.ticks) {
-      const magnitude = Math.abs(value)
       const p0 = position(value)
       const g = create('g', { transform: `translate(${p0.x},${p0.y})`, opacity: 0 }, svg)
       create(
@@ -602,7 +598,7 @@ export const createRoundingStations = (
         text,
         label,
         role,
-        small: Math.abs(magnitude - m.Lm) < 1e-9,
+        small: Math.abs(value) < 1e-9,
       })
     }
     const pm = position(m.mid)
@@ -647,7 +643,7 @@ export const createRoundingStations = (
         opacity: 0,
       },
       svg,
-      `one step = ${trim(2 ** (m.exponent - n))}`,
+      `one step = ${m.base}${superscript(m.quantumExponent)}`,
     )
     // The readout states the neighbors, the value and the halfway point in order, in flat text
     // away from the slab, so nobody has to read numbers off the slanted line. It sits in the empty
@@ -671,13 +667,11 @@ export const createRoundingStations = (
       145,
       700,
       palette.navy,
-      `L = ${formatReal(m.lo)}  ≤  ${formatReal(m.sv)}  ≤  R = ${formatReal(m.hi)}`,
+      `L = ${formatReal(m.lo)}  ≤  ${m.valueText}  ≤  R = ${formatReal(m.hi)}`,
     )
-    line.midNote = readout(163, 500, palette.mute, `M = ${formatReal(m.mid)} is halfway`)
+    line.midNote = readout(163, 500, palette.mute, `M = ${m.midText} is halfway`)
     // Only a tie draws the parity lines, so other values keep their compact layout.
     if (m.tie) {
-      const binary = (value: number): string =>
-        `${value < 0 ? '−' : ''}${binaryMagnitude(Math.round(Math.abs(value) * 2 ** n))}`
       line.parity = (
         [
           ['L', m.lo],
@@ -689,7 +683,7 @@ export const createRoundingStations = (
           185 + index * 18,
           isEven ? 700 : 500,
           isEven ? palette.fracText : palette.mute,
-          `${name} = ${binary(value)}${powerText} ends in ${lastBit(value)} → ${isEven ? 'even ✓' : 'odd'}`,
+          `${name} = ${formatReal(value)} ends in ${m.digitsOf(value).slice(-1)} → ${isEven ? 'even ✓' : 'odd'}`,
         )
       })
     }
@@ -736,7 +730,7 @@ export const createRoundingStations = (
         'font-family': 'var(--font-mono)',
       },
       line.tag,
-      `value = ${formatReal(m.sv)}`,
+      `value = ${m.valueText}`,
     )
     // The near-miss moves the ball off the real value, so it carries its own tag.
     line.nudgeTag = create('g', { opacity: 0 }, dotGroup)
@@ -786,14 +780,15 @@ export const createRoundingStations = (
     )
     return g
   }
-  const fillRow = (method: Method): void => {
-    const decision = m.decisions[method]
-    dom.tableRow(method, [
-      formatReal(decision.tv),
-      bitsText(decision.tv),
-      formatReal(decision.tv - m.sv),
-    ])
+  const errorText = (difference: number): string =>
+    Math.abs(difference) < 1e-9
+      ? '0'
+      : `${difference > 0 ? '+' : '−'}${trim(Math.abs(difference))} step`
+  const rowCells = (method: Method): [string, string, string] => {
+    const { tv } = m.decisions[method]
+    return [formatReal(tv), m.decimalOf(tv), errorText(tv - m.sv)]
   }
+  const fillRow = (method: Method): void => dom.tableRow(method, rowCells(method))
 
   const snap = (state: PanelState): void => {
     dom.panel('A', state.pA === 1)
@@ -801,7 +796,7 @@ export const createRoundingStations = (
     dom.panel('C', state.pC === 1)
     dom.panel('D', state.pD === 1)
     digitCubes.forEach((cube, index) => {
-      const dropped = index >= n + 1
+      const dropped = index >= n
       cube.sx = 1
       cube.sc = 1
       const slot = iso(90, 34, index, 0)
@@ -898,11 +893,11 @@ export const createRoundingStations = (
       )
     },
     fall: () =>
-      digitCubes.slice(n + 1).forEach((cube, k) => {
+      digitCubes.slice(n).forEach((cube, k) => {
         tweenCube(cube, { x: cube.x, y: cube.y + 26, op: 0.25 }, 450, k * 25, 'easeInQuad')
       }),
     stepPulse: () => {
-      const cube = digitCubes[n]
+      const cube = digitCubes[n - 1]
       animate(0, 1, 600, 300, 'easeInOutQuad', (value) => {
         cube.sc = 1 + 0.22 * Math.sin(Math.PI * value)
         applyCube(cube)
@@ -1055,28 +1050,8 @@ export const createRoundingStations = (
           const nearest = m.decisions.nearest.tv
           for (const method of ['chop', 'up', 'down'] as const) {
             if (Math.abs(m.decisions[method].tv - nearest) > 1e-9) {
-              dom.tableRow(
-                method,
-                [
-                  formatReal(m.decisions[method].tv),
-                  bitsText(m.decisions[method].tv),
-                  formatReal(m.decisions[method].tv - m.sv),
-                ],
-                true,
-              )
-              later(
-                () =>
-                  dom.tableRow(
-                    method,
-                    [
-                      formatReal(m.decisions[method].tv),
-                      bitsText(m.decisions[method].tv),
-                      formatReal(m.decisions[method].tv - m.sv),
-                    ],
-                    false,
-                  ),
-                1400,
-              )
+              dom.tableRow(method, rowCells(method), true)
+              later(() => dom.tableRow(method, rowCells(method), false), 1400)
             }
           }
         },
@@ -1155,7 +1130,7 @@ export const createRoundingStations = (
       move(pullPatch(m.decisions.nearest), () => anim.pull(m.decisions.nearest)),
     ],
   }
-  const oddDecision: Decision = { tv: odd, isR: Math.abs(Math.abs(odd) - m.Rm) < 1e-9, tie: false }
+  const oddDecision: Decision = { tv: odd, isR: Math.abs(odd) > 0.5, tie: false }
   const nearMissStation: RoundingStation = {
     name: 'Near miss',
     moves: [

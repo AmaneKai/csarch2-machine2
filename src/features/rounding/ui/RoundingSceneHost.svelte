@@ -216,7 +216,7 @@ onDestroy(() => {
       style:opacity={panels.A.opacity}
       style:flex="136 1 0"
     >
-      <p class="m-0 text-xs font-bold text-muted">The digits as bit blocks</p>
+      <p class="m-0 text-xs font-bold text-muted">The digits as blocks</p>
       <svg
         bind:this={digitsSvg}
         viewBox="0 0 380 136"
@@ -271,12 +271,12 @@ onDestroy(() => {
       style:opacity={panels.C.opacity}
       style:flex="100 1 0"
     >
-      <p class="m-0 text-xs font-bold text-muted">The result as bit blocks</p>
+      <p class="m-0 text-xs font-bold text-muted">The result as blocks</p>
       <svg
         bind:this={resultSvg}
         viewBox="0 0 380 104"
         role="img"
-        aria-label="The result as blocks: sign, carry, leading 1 and the fraction bits."
+        aria-label="The result as blocks: sign, carry and the kept digits."
         class="w-full h-full min-h-0"
       ></svg>
     </section>
@@ -292,7 +292,7 @@ onDestroy(() => {
         <tr>
           <th>Method</th>
           <th class="number">Result</th>
-          <th>Bits</th>
+          <th class="number">Decimal value</th>
           <th class="number">Error</th>
         </tr>
       </thead>
@@ -302,7 +302,7 @@ onDestroy(() => {
           <tr class="border-t border-line" class:bg-warn-fill={row.hot}>
             <td class="method">{label}</td>
             <td class="number">{row.cells?.[0] ?? '—'}</td>
-            <td>{row.cells?.[1] ?? '—'}</td>
+            <td class="number">{row.cells?.[1] ?? '—'}</td>
             <td class="number">{row.cells?.[2] ?? '—'}</td>
           </tr>
         {/each}

@@ -15,6 +15,7 @@ import { superscript } from '../../../shared/lib/text'
 import { addBoard, gridOperandsBoard, normalizeBoard, operandsBoard } from './add-board'
 import type { AddBase, AddContext } from './add-context'
 import { addCopy, fillAdd } from './add-copy'
+import type { OperandRounding } from './arithmetic-values'
 import { decodeRows, summaryRow } from './operand-rows'
 
 const maximumAlignMoves = 6
@@ -124,6 +125,8 @@ const alignSteps = (shift: number): (number | 'jump')[] => {
 
 export const buildAlignStep = (context: AddBase): StepDraft => {
   const { high, low, shift } = context.align
+  const exact = context.method === 'exact'
+  const copy = exact ? addCopy.alignExact : addCopy.align
   const exponentChip = (value: number) => addChips(context, { exponent: String(value) })
   const log = newLog(context, 0, exponentChip(high.exponent))
   const boards: Board[] = []
@@ -136,7 +139,7 @@ export const buildAlignStep = (context: AddBase): StepDraft => {
     ])
     boards.push(operandsBoard(context, true, 0))
     addBoards(log, boards)
-    return draftOfAdd('Align', addCopy.align, context, log.moves)
+    return draftOfAdd('Align', copy, context, log.moves)
   }
   log.add(`The exponents differ by ${shift}. Shift ${low.label} right ${shift} places.`, [
     row(`exponent ${high.label} = ${high.exponent}, exponent ${low.label} = ${low.exponent}`),
@@ -152,7 +155,7 @@ export const buildAlignStep = (context: AddBase): StepDraft => {
     }
     const isFinal = step === shift
     const caption = isFinal
-      ? `Both exponents are ${high.exponent} now. ${shift} digits stick out past 24.`
+      ? `Both exponents are ${high.exponent} now. ${shift} digits stick out past 24.${exact ? ' All are kept.' : ''}`
       : `Shift ${low.label} right one place. Its exponent is now ${low.exponent + step}.`
     log.add(caption, [
       row(`${low.label}: × 2${superscript(low.exponent + step)}`, { result: isFinal }),
@@ -160,14 +163,14 @@ export const buildAlignStep = (context: AddBase): StepDraft => {
     boards.push(operandsBoard(context, true, step))
   }
   addBoards(log, boards)
-  return draftOfAdd('Align', addCopy.align, context, log.moves)
+  return draftOfAdd('Align', copy, context, log.moves)
 }
 
 const droppedText = (dropped: string): string =>
   dropped.length > shownFractionDigits ? `${dropped.slice(0, shownFractionDigits)}…` : dropped
 
-export const buildRoundOperandStep = (context: AddBase): StepDraft => {
-  const { rounding, align } = context
+export const buildRoundOperandStep = (context: AddBase, rounding: OperandRounding): StepDraft => {
+  const { align } = context
   const { label } = rounding
   const log = newLog(context, 0, addChips(context, { exponent: String(align.high.exponent) }))
   const plural = rounding.shift === 1 ? 'digit falls' : 'digits fall'

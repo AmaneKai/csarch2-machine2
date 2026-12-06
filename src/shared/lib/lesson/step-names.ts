@@ -9,6 +9,7 @@ export const allowedStepNames: readonly string[] = [
   'Store frac',
   'Result',
   'Binary',
+  'Digits',
   'Neighbors',
   'Middle',
   'Chop',
