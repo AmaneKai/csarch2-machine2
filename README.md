@@ -66,3 +66,7 @@ bun run dev
 - **Live site:** https://csarch2-machine2.vercel.app (also set in the repository "Website" field)
 - **Video walkthrough (5 to 8 min):** _TBD_ (YouTube)
 - **Screenshots:** _TBD_
+
+## Screenshots
+
+- **Cases, Edge Cases, Different Inputs** Can be found [here](docs/screenshots)
