@@ -120,8 +120,14 @@ src/
 
 - **Live site:** https://csarch2-machine2.vercel.app (also set in the repository "Website" field)
 - **Video walkthrough (5 to 8 min):** https://youtu.be/ZAAkgmZHGXY
-- **Screenshots:** _TBD_
+- **Screenshots:** [docs/screenshots](docs/screenshots)
 
 ## Screenshots
 
-- **Cases, Edge Cases, Different Inputs** Can be found [here](docs/screenshots)
+Normal cases, special cases, edge cases and different inputs, one folder per process:
+
+| Process    | Folder                                                 | Status      |
+| :--------- | :----------------------------------------------------- | :---------- |
+| Rounding   | [docs/screenshots/rounding](docs/screenshots/rounding) | 13 captured |
+| Convert    | `docs/screenshots/convert`                             | _TBD_       |
+| Arithmetic | `docs/screenshots/arithmetic`                          | _TBD_       |
