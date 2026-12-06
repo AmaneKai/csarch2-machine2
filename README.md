@@ -126,8 +126,8 @@ src/
 
 Normal cases, special cases, edge cases and different inputs, one folder per process:
 
-| Process    | Folder                                                 | Status      |
-| :--------- | :----------------------------------------------------- | :---------- |
-| Rounding   | [docs/screenshots/rounding](docs/screenshots/rounding) | 13 captured |
-| Convert    | `docs/screenshots/convert`                             | _TBD_       |
-| Arithmetic | `docs/screenshots/arithmetic`                          | _TBD_       |
+| Process    | Folder                                                     | Status      |
+| :--------- | :--------------------------------------------------------- | :---------- |
+| Rounding   | [docs/screenshots/rounding](docs/screenshots/rounding)     | 13 captured |
+| Convert    | `docs/screenshots/convert`                                 | _TBD_       |
+| Arithmetic | [docs/screenshots/arithmetic](docs/screenshots/arithmetic) | 21 captured |
